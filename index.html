@@ -33,6 +33,9 @@
     .b-col { background:#dbeafe; color:#1e40af; } .b-shs { background:#fef3c7; color:#92400e; }
     .warn { font-size:.78rem; color:var(--bad); margin:.3rem 0 0; }
     .note { font-size:.75rem; color:var(--muted); }
+    .hidden { display:none !important; }
+    #protectedContent { display:flex; flex-direction:column; gap:1rem; }
+    input[readonly] { opacity:.7; }
 </style>
 </head>
 <body>
@@ -42,25 +45,31 @@
         <p class="sub">Fetches class records from the private vault, then compiles the ones you tick into one Excel file with two worksheets: <b>Tertiary</b> and <b>SHS</b>. Nothing is uploaded anywhere; data stays in this browser tab.</p>
     </div>
 
+    <div class="card" id="authBox">
+        <h2>🔒 Admin sign-in</h2>
+        <p class="note" style="margin:0 0 .7rem;">Sign in with your read-only GitHub token for the vault. Tap <b>Save</b> when your browser or password manager offers, and next time it's one tap. The token is held in memory only and is forgotten on sign out or when this tab closes.</p>
+        <form id="loginForm" autocomplete="on">
+            <div class="grid">
+                <div class="f"><label for="loginUser">Account</label><input type="text" id="loginUser" name="username" autocomplete="username" value="classroom-vault-admin" readonly></div>
+                <div class="f"><label for="patToken">GitHub token (Contents: Read-only)</label><input type="password" id="patToken" name="password" autocomplete="current-password" placeholder="github_pat_..." required></div>
+            </div>
+            <div class="row" style="margin-top:.7rem;"><button type="submit" id="signInBtn">Sign in</button></div>
+        </form>
+        <div class="status" id="authStatus"></div>
+    </div>
+
+    <div id="protectedContent" class="hidden">
     <div class="card">
-        <h2>1 · Connect to the private vault</h2>
-        <div class="grid">
-            <div class="f"><label for="owner">Private repo owner</label><input type="text" id="owner" placeholder="STI-Tools" autocomplete="off" spellcheck="false"></div>
-            <div class="f"><label for="repo">Private repo name</label><input type="text" id="repo" placeholder="Classroom-Data-Vault" autocomplete="off" spellcheck="false"></div>
-            <div class="f"><label for="branch">Branch</label><input type="text" id="branch" value="main" autocomplete="off" spellcheck="false"></div>
-            <div class="f"><label for="folder">Folder path</label><input type="text" id="folder" value="records" autocomplete="off" spellcheck="false"></div>
-            <div class="f"><label for="pat">Fine-grained PAT (read-only is enough)</label><input type="password" id="pat" placeholder="github_pat_..." autocomplete="off" spellcheck="false"></div>
-        </div>
-        <div class="row" style="margin-top:.7rem;">
-            <button id="fetchBtn">Fetch Vault Records</button>
-            <button class="ghost" id="forgetBtn">Forget token</button>
-            <span class="note">Token is kept in sessionStorage only (cleared when this tab closes). Never put it in the code.</span>
+        <div class="row">
+            <button id="refreshBtn">↻ Refresh from vault</button>
+            <button class="ghost" id="signOutBtn">Sign out</button>
+            <span class="note">Signed in · STI-Tools / Classroom-Data-Vault</span>
         </div>
         <div class="status" id="fetchStatus"></div>
     </div>
 
     <div class="card">
-        <h2>2 · Choose records</h2>
+        <h2>1 · Choose records</h2>
         <div class="row">
             <button class="ghost" id="selAll">Select All</button>
             <button class="ghost" id="selNone">Select None</button>
@@ -78,13 +87,14 @@
     </div>
 
     <div class="card">
-        <h2>3 · Compile</h2>
+        <h2>2 · Compile</h2>
         <div class="row">
             <button class="ok" id="compileBtn" disabled>⬇ Download Compiled .xlsx</button>
             <span class="note">One workbook · worksheet “Tertiary” + worksheet “SHS”. An empty set still gets its worksheet with headers and a note.</span>
         </div>
         <div id="warnings"></div>
         <div class="status" id="compileStatus"></div>
+    </div>
     </div>
 </div>
 
@@ -191,67 +201,92 @@ function buildSheetAOA(records, isSHS, emptyNote) {
 // </extract>
 
 // ====================== UI / GitHub ======================
+const CONFIG = { OWNER: 'STI-Tools', REPO: 'Classroom-Data-Vault', BRANCH: 'main', FOLDER: 'records', IDLE_LOCK_MS: 10 * 60 * 1000 };
 const $ = id => document.getElementById(id);
 let records = [];          // [{path, rec, x, selected}]
-const PAT_KEY = 'compiler_vault_pat', CFG_KEY = 'compiler_vault_cfg';
+let adminToken = null;     // memory only: never written to sessionStorage/localStorage
+let lastActivity = Date.now();
 
 function setStatus(id, msg, cls) { const e = $(id); e.textContent = msg; e.className = 'status' + (cls ? ' ' + cls : ''); }
 function enc(s) { return encodeURIComponent(s); }
 function encPath(p) { return p.split('/').filter(Boolean).map(enc).join('/'); }
 function fmtDate(v) { if (v === null || v === undefined || v === '') return '—'; const d = new Date(v); return isNaN(d) ? '—' : d.toLocaleString(); }
+const REPO_API = '/repos/' + enc(CONFIG.OWNER) + '/' + enc(CONFIG.REPO);
 
-(function loadSaved() {
-    try { const c = JSON.parse(localStorage.getItem(CFG_KEY) || '{}'); ['owner','repo','branch','folder'].forEach(k => { if (c[k]) $(k).value = c[k]; }); } catch (e) {}
-    try { const p = sessionStorage.getItem(PAT_KEY); if (p) $('pat').value = p; } catch (e) {}
-})();
-$('forgetBtn').onclick = () => { try { sessionStorage.removeItem(PAT_KEY); } catch (e) {} $('pat').value = ''; setStatus('fetchStatus', 'Token cleared.'); };
-
-async function gh(path, pat, accept) {
+async function gh(path, accept) {
     const res = await fetch('https://api.github.com' + path + (path.includes('?') ? '&' : '?') + '_=' + Date.now(), {
-        headers: { 'Accept': accept || 'application/vnd.github+json', 'Authorization': 'Bearer ' + pat }
+        headers: { 'Accept': accept || 'application/vnd.github+json', 'Authorization': 'Bearer ' + adminToken }
     });
     if (!res.ok) {
         let msg = ''; try { msg = (await res.json()).message || ''; } catch (e) {}
-        const hint = res.status === 401 ? 'Token wrong/expired.' : res.status === 403 ? (res.headers.get('x-ratelimit-remaining') === '0' ? 'Rate limited — try later.' : 'Token lacks Contents access to this repo.') : res.status === 404 ? 'Repo, branch or folder not found (or token not scoped to the repo).' : msg;
+        const hint = res.status === 401 ? 'Token wrong, expired or revoked.' : res.status === 403 ? (res.headers.get('x-ratelimit-remaining') === '0' ? 'Rate limited — try later.' : 'Token lacks Contents access to the vault.') : res.status === 404 ? 'Vault, branch or folder not found (or the token is not scoped to the vault repo).' : msg;
         const e = new Error(res.status + ' — ' + hint); e.status = res.status; throw e;
     }
     return res;
 }
 
-$('fetchBtn').onclick = async () => {
-    const owner = $('owner').value.trim(), repo = $('repo').value.trim(), branch = $('branch').value.trim() || 'main';
-    const folder = $('folder').value.trim().replace(/^\/+|\/+$/g, '') || 'records', pat = $('pat').value.trim();
-    if (!owner || !repo || !pat) { setStatus('fetchStatus', 'Enter owner, repo and token.', 'bad'); return; }
-    try { sessionStorage.setItem(PAT_KEY, pat); localStorage.setItem(CFG_KEY, JSON.stringify({ owner, repo, branch, folder })); } catch (e) {}
-    $('fetchBtn').disabled = true; records = []; renderTable();
+['click', 'keydown', 'mousemove', 'touchstart'].forEach(ev => document.addEventListener(ev, () => { lastActivity = Date.now(); }, { passive: true }));
+setInterval(() => { if (adminToken && Date.now() - lastActivity > CONFIG.IDLE_LOCK_MS) signOut('Signed out after inactivity. Sign in again to continue.'); }, 15000);
+
+$('loginForm').addEventListener('submit', async e => {
+    e.preventDefault();
+    const token = $('patToken').value.trim();
+    if (!token) { setStatus('authStatus', 'Enter your GitHub token.', 'bad'); return; }
+    $('signInBtn').disabled = true; setStatus('authStatus', 'Verifying access…');
+    adminToken = token;
     try {
-        setStatus('fetchStatus', 'Listing ' + folder + '/ …');
-        const base = '/repos/' + enc(owner) + '/' + enc(repo) + '/contents/' + encPath(folder) + '?ref=' + enc(branch);
-        const list = await (await gh(base, pat)).json();
-        if (!Array.isArray(list)) throw new Error('"' + folder + '" is not a folder.');
+        await gh(REPO_API);                      // proves the token can see the private vault repo
+        lastActivity = Date.now();
+        $('authBox').classList.add('hidden'); $('protectedContent').classList.remove('hidden');
+        $('patToken').value = ''; setStatus('authStatus', '');
+        await fetchRecords();
+    } catch (err) {
+        adminToken = null; setStatus('authStatus', 'Sign-in failed: ' + err.message, 'bad');
+    } finally { $('signInBtn').disabled = false; }
+});
+
+function signOut(msg) {
+    adminToken = null; records = []; renderTable();           // student data is dropped from memory too
+    $('protectedContent').classList.add('hidden'); $('authBox').classList.remove('hidden');
+    $('patToken').value = ''; $('warnings').innerHTML = ''; setStatus('compileStatus', ''); setStatus('fetchStatus', '');
+    setStatus('authStatus', msg || 'Signed out.');
+}
+$('signOutBtn').onclick = () => signOut();
+$('refreshBtn').onclick = () => fetchRecords();
+
+async function fetchRecords() {
+    if (!adminToken) return;
+    const keep = new Set(records.filter(r => r.selected).map(r => r.path));
+    $('refreshBtn').disabled = true; records = []; renderTable();
+    try {
+        setStatus('fetchStatus', 'Listing ' + CONFIG.FOLDER + '/ …');
+        const list = await (await gh(REPO_API + '/contents/' + encPath(CONFIG.FOLDER) + '?ref=' + enc(CONFIG.BRANCH))).json();
+        if (!Array.isArray(list)) throw new Error('"' + CONFIG.FOLDER + '" is not a folder.');
         const files = list.filter(f => f.type === 'file' && /\.json$/i.test(f.name));
-        if (!files.length) { setStatus('fetchStatus', 'No .json records in ' + folder + '/ yet. Upload an Excel class record in the toolkit first.', 'bad'); return; }
+        if (!files.length) { setStatus('fetchStatus', 'No .json records in ' + CONFIG.FOLDER + '/ yet. Upload an Excel class record in the toolkit first.', 'bad'); return; }
         const errors = []; let done = 0, next = 0;
         async function worker() {
             while (next < files.length) {
                 const f = files[next++];
                 try {
                     // raw media type: works for files of any size (JSON-with-base64 is limited to 1 MB)
-                    const rec = JSON.parse(await (await gh('/repos/' + enc(owner) + '/' + enc(repo) + '/contents/' + encPath(f.path) + '?ref=' + enc(branch), pat, 'application/vnd.github.raw+json')).text());
+                    const rec = JSON.parse(await (await gh(REPO_API + '/contents/' + encPath(f.path) + '?ref=' + enc(CONFIG.BRANCH), 'application/vnd.github.raw+json')).text());
                     if (!rec || rec.schemaVersion !== 1 || !rec.classKey) throw new Error('not a schemaVersion 1 record');
-                    const x = extractRecord(rec);
-                    records.push({ path: f.path, rec: rec, x: x, selected: false });
+                    records.push({ path: f.path, rec: rec, x: extractRecord(rec), selected: keep.has(f.path) });
                 } catch (e) { errors.push(f.name + ': ' + e.message); }
                 done++; setStatus('fetchStatus', 'Fetched ' + done + ' / ' + files.length + ' …');
             }
         }
         await Promise.all([worker(), worker(), worker(), worker()]);
+        if (!adminToken) return;                                   // signed out mid-fetch
         records.sort((a, b) => (a.rec.format + a.rec.classKey).localeCompare(b.rec.format + b.rec.classKey));
         renderTable();
         setStatus('fetchStatus', 'Loaded ' + records.length + ' record(s)' + (errors.length ? ' · ' + errors.length + ' failed: ' + errors.slice(0, 3).join(' | ') : '.'), errors.length ? 'bad' : 'good');
-    } catch (e) { setStatus('fetchStatus', 'Fetch failed: ' + e.message, 'bad'); }
-    finally { $('fetchBtn').disabled = false; }
-};
+    } catch (e) {
+        if (e.status === 401) signOut('Token rejected. Sign in again.');
+        else setStatus('fetchStatus', 'Fetch failed: ' + e.message, 'bad');
+    } finally { $('refreshBtn').disabled = false; }
+}
 
 function visible(r) {
     const q = $('filter').value.trim().toLowerCase(); if (!q) return true;
