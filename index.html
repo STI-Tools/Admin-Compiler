@@ -62,6 +62,34 @@
     .foot { display:flex; flex-wrap:wrap; gap:.3rem .9rem; align-items:center; font-size:.76rem; color:var(--muted); }
     .status.bad { color:var(--bad); } .status.good { color:var(--ok); }
     details.warn { font-size:.76rem; color:var(--bad); } details.warn summary { cursor:pointer; } details.warn div { max-height:5rem; overflow:auto; padding:.2rem 0 0 .8rem; }
+
+    .pane { flex:1; min-height:0; display:flex; flex-direction:column; gap:.5rem; }
+    #dashBody { flex:1; min-height:0; overflow:auto; padding-right:.2rem; }
+    .row2 { display:flex; gap:.6rem; align-items:center; flex-wrap:wrap; margin-bottom:.5rem; }
+    .kpis { display:grid; grid-template-columns:repeat(auto-fit,minmax(120px,1fr)); gap:.5rem; margin-bottom:.6rem; }
+    .kpi { border:1px solid var(--line); background:var(--surface); border-radius:.65rem; padding:.45rem .7rem; display:flex; flex-direction:column; }
+    .kpi b { font-size:1.35rem; line-height:1.1; } .kpi span { font-size:.72rem; color:var(--muted); }
+    .dgrid { display:grid; grid-template-columns:repeat(auto-fit,minmax(310px,1fr)); gap:.6rem; align-items:start; }
+    .dpanel { border:1px solid var(--line); background:var(--surface); border-radius:.7rem; padding:.55rem .7rem; min-width:0; }
+    .dpanel h3 { margin:0 0 .25rem; font-size:.85rem; } .dpanel .note { margin:0 0 .4rem; }
+    .bars { display:flex; flex-direction:column; gap:.28rem; max-height:15rem; overflow:auto; }
+    .brow { display:grid; grid-template-columns:minmax(80px,38%) 1fr 3rem; gap:.4rem; align-items:center; font-size:.76rem; }
+    .blabel { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .btrack { height:.6rem; background:var(--line); border-radius:999px; overflow:hidden; } .bfill { display:block; height:100%; background:var(--primary); border-radius:999px; } .bfill.warn { background:var(--bad); }
+    .bval { text-align:right; color:var(--muted); }
+    .growth { width:100%; height:auto; color:var(--text); } .legend { display:flex; gap:.8rem; font-size:.72rem; color:var(--muted); } .legend .lg i { display:inline-block; width:.6rem; height:.6rem; border-radius:50%; margin-right:.25rem; }
+    .minitable { overflow:auto; max-height:15rem; } .dpanel .minitable { max-height:14rem; } #dashBody > .minitable { max-height:none; border:1px solid var(--line); border-radius:.6rem; }
+    table.mini { font-size:.78rem; } table.mini th { position:sticky; top:0; }
+    table.mini tr.r-fail { background:rgba(220,38,38,.13); } table.mini tr.r-risk { background:rgba(245,158,11,.14); }
+    .cfail { color:var(--bad); font-weight:700; }
+    .chip2 { display:inline-block; padding:.03rem .45rem; border-radius:999px; font-size:.68rem; font-weight:700; background:var(--line); color:var(--text-2); margin-right:.25rem; }
+    .chip2.ok { background:rgba(22,163,74,.18); color:var(--ok); } .chip2.bad { background:rgba(220,38,38,.18); color:var(--bad); } .chip2.warn { background:rgba(245,158,11,.22); color:#b45309; }
+    [data-theme="dark"] .chip2.warn { color:#fbbf24; }
+    details.rules { position:relative; } details.rules summary { cursor:pointer; font-size:.8rem; font-weight:600; }
+    .rulesbox { position:absolute; right:0; top:1.8rem; z-index:5; width:min(360px,90vw); max-height:60vh; overflow:auto; background:var(--card); border:1px solid var(--border); border-radius:.7rem; padding:.6rem; box-shadow:0 12px 30px rgb(0 0 0/.3); display:flex; flex-direction:column; gap:.4rem; }
+    #rulesGrid { display:flex; flex-direction:column; gap:.3rem; } .rl { display:flex; justify-content:space-between; align-items:center; gap:.5rem; font-size:.76rem; } .rl input { width:5rem; }
+    .rcard { max-width:720px; border:1px solid var(--border); border-radius:.7rem; padding:.9rem 1.1rem; background:var(--card); } .rcard h2 { margin:0 0 .2rem; }
+    @media print { body * { visibility:hidden; } #cardPrint, #cardPrint * { visibility:visible; } #cardPrint { position:absolute; left:0; top:0; width:100%; border:0; color:#000; background:#fff; } .minitable { max-height:none !important; overflow:visible !important; } }
     @media (max-width:860px) { .c-src, .c-sy { display:none; } .toolbar input[type=text] { width:7rem; } }
 </style>
 </head>
@@ -69,6 +97,7 @@
 <div class="app">
     <header class="bar">
         <div class="brand">📚 <span>Classroom Compiler</span><span class="chip hidden" id="countChip"></span></div>
+        <div class="seg hidden" id="viewSeg"><button type="button" data-v="records" class="on">Records</button><button type="button" data-v="dash">Dashboard</button></div>
         <span class="grow"></span>
         <button class="icon hidden" id="refreshBtn" title="Check for updates and apply">🔄</button>
         <button class="icon hidden" id="signOutBtn" title="Sign out">🔒</button>
@@ -93,16 +122,20 @@
     </section>
 
     <section class="work hidden" id="protectedContent">
-        <div class="toolbar">
+        <div class="toolbar" id="filterBar">
             <select id="fSY" title="School year"><option value="">All school years</option></select>
             <select id="fTerm" title="Semester / term"><option value="">All terms</option></select>
             <div class="seg" id="fFmt"><button type="button" data-f="" class="on">All</button><button type="button" data-f="COLLEGE">Tertiary</button><button type="button" data-f="SHS">SHS</button></div>
-            <input type="text" id="filter" placeholder="Search…">
+            <span class="grow"></span>
+        </div>
+        <div class="pane" id="recordsView">
+            <div class="toolbar">
+                <input type="text" id="filter" placeholder="Search…">
             <span class="grow"></span>
             <button class="btn sm" id="selAll">Select all</button>
             <button class="btn sm" id="selNone">Clear</button>
             <button class="btn primary" id="compileBtn" disabled>⬇ Export .xlsx<span id="expCount"></span></button>
-        </div>
+            </div>
         <div class="tablewrap">
             <table>
                 <thead><tr><th style="width:1.6rem"><input type="checkbox" id="chkAll" title="Toggle visible"></th><th>Class</th><th>Teacher</th><th>Format</th><th class="c-sy">School year</th><th>Term</th><th class="num">Students</th><th class="c-src">Source modified</th><th>Vault updated</th></tr></thead>
@@ -111,6 +144,15 @@
         </div>
         <div class="foot"><span class="status" id="fetchStatus"></span><span id="selStatus"></span><span class="status" id="compileStatus"></span></div>
         <details class="warn hidden" id="warnDetails"><summary id="warnSummary"></summary><div id="warnings"></div></details>
+        </div>
+        <div class="pane hidden" id="dashView">
+            <div class="toolbar">
+                <div class="seg" id="dashSeg"><button type="button" data-t="overview" class="on">Overview</button><button type="button" data-t="classes">Classes</button><button type="button" data-t="watch">Watchlist</button><button type="button" data-t="honors">Honors &amp; promotion</button><button type="button" data-t="card">Report card</button></div>
+                <span class="grow"></span>
+                <details class="rules"><summary>⚙ Rules</summary><div class="rulesbox"><p class="note">Editable defaults. Confirm them against your grading policy. They are saved on this device.</p><div id="rulesGrid"></div><button type="button" class="btn sm" id="rulesReset">Reset to defaults</button></div></details>
+            </div>
+            <div id="dashBody"></div>
+        </div>
     </section>
 </div>
 
@@ -291,7 +333,7 @@ setInterval(() => { if (adminToken && Date.now() - lastActivity > CONFIG.IDLE_LO
 // ---- sign in / out ----
 function setSignedIn(on) {
     $('authBox').classList.toggle('hidden', on); $('protectedContent').classList.toggle('hidden', !on);
-    $('refreshBtn').classList.toggle('hidden', !on); $('signOutBtn').classList.toggle('hidden', !on);
+    $('refreshBtn').classList.toggle('hidden', !on); $('signOutBtn').classList.toggle('hidden', !on); $('viewSeg').classList.toggle('hidden', !on);
     if (!on) $('countChip').classList.add('hidden');
 }
 $('loginForm').addEventListener('submit', async e => {
@@ -490,7 +532,7 @@ function renderTable() {
         td('nw', fmtDate(r.rec.updatedAt, true), fmtDate(r.rec.updatedAt));
         tb.appendChild(tr);
     });
-    updateSel();
+    updateSel(); refreshDash();
 }
 function setSel(v) { records.forEach(r => { if (visible(r)) r.selected = v; }); renderTable(); }
 $('selAll').onclick = () => setSel(true);
@@ -526,6 +568,213 @@ $('compileBtn').onclick = () => {
         setStatus('compileStatus', 'Exported: Tertiary ' + (t.aoa.length - 1) + ' row(s), SHS ' + (s.aoa.length - 1) + ' row(s).', 'good');
     } catch (e) { setStatus('compileStatus', 'Export failed: ' + e.message, 'bad'); }
 };
+
+// ====================== DASHBOARD (Phase 1: analytics from the grade summaries) ======================
+const RULES_KEY = 'compiler_rules';
+const RULE_DEFS = [
+    ['passSHS', 'SHS passing grade (≥)', 75], ['passEqv', 'College passing equivalent (≤)', 3],
+    ['riskFails', 'At-risk: failing subjects (≥)', 2], ['dropPts', 'Sharp drop between periods (points ≥)', 10],
+    ['retainAt', 'Retention review: failing subjects (≥)', 3],
+    ['honorsSHS', 'SHS honors average (≥)', 90], ['highSHS', 'SHS high honors average (≥)', 95], ['highestSHS', 'SHS highest honors average (≥)', 98],
+    ['deansEqv', "College dean's list average equivalent (≤)", 1.75]
+];
+const rules = {}; RULE_DEFS.forEach(d => { rules[d[0]] = d[2]; });
+try { Object.assign(rules, JSON.parse(localStorage.getItem(RULES_KEY) || '{}')); } catch (e) {}
+let dashTab = 'overview', dashClass = '', dashStudent = '';
+
+function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; }
+function num(v) { if (v === null || v === undefined) return null; const t = String(v).trim(); return /^-?\d+(\.\d+)?$/.test(t) ? parseFloat(t) : null; }
+const pct = v => v === null ? '—' : Math.round(v * 100) + '%';
+const f1 = v => v === null || v === undefined ? '—' : (Math.round(v * 10) / 10).toFixed(1);
+const mean = a => a.length ? a.reduce((x, y) => x + y, 0) / a.length : null;
+function chip(text, kind) { return el('span', 'chip2 ' + (kind || ''), text); }
+function table(headers, rows, cls) {
+    const t = el('table', 'mini ' + (cls || '')), th = el('thead'), hr = el('tr');
+    headers.forEach(h => hr.appendChild(el('th', '', h))); th.appendChild(hr); t.appendChild(th);
+    const tb = el('tbody');
+    rows.forEach(r => { const tr = el('tr', r.cls || ''); r.cells.forEach(c => { const td = el('td'); if (c && c.nodeType) td.appendChild(c); else td.textContent = c === null || c === undefined ? '—' : String(c); tr.appendChild(td); }); tb.appendChild(tr); });
+    t.appendChild(tb); const w = el('div', 'minitable'); w.appendChild(t); return w;
+}
+function panel(title, node, note) { const p = el('div', 'dpanel'); p.appendChild(el('h3', '', title)); if (note) p.appendChild(el('p', 'note', note)); p.appendChild(node); return p; }
+
+// ---- per-class analysis ----
+function analyzeRecord(row) {
+    const rec = row.rec, x = row.x, isSHS = rec.format === 'SHS';
+    const m = k => { const i = x.metaHeaders.indexOf(k); return i < 0 ? '' : String(x.metaVals[i] || '').trim(); };
+    const periods = isSHS ? ['TERM 1', 'TERM 2', 'TERM 3'] : ['PRELIMS', 'MIDTERM', 'PRE-FINALS', 'FINALS'];
+    const cls = { key: rec.classKey, path: row.path, format: isSHS ? 'SHS' : 'COLLEGE', section: m('Section'), subject: m('Subject'), teacher: m('Instructor'), campus: m(isSHS ? 'Campus' : 'Branch'), sy: x.sy, term: x.term, periods: periods, students: [] };
+    x.students.forEach(s => {
+        const v = s.vals;
+        const per = periods.map(p => ({ p: p, v: num(v[p]), e: isSHS ? null : num(v[p + ' EQV']) }));
+        const finalV = num(v['FINAL GRADE']), finalE = isSHS ? null : num(v['FINAL GRADE EQV']);
+        const graded = per.filter(q => q.v !== null);
+        const score = finalV !== null ? finalV : mean(graded.map(q => q.v));
+        let eqv = null; if (!isSHS) { eqv = finalE; if (eqv === null) { const l = per.filter(q => q.e !== null).pop(); eqv = l ? l.e : null; } }
+        let passed = null;
+        if (isSHS) { passed = score !== null ? score >= rules.passSHS : (/fail/i.test(String(v['REMARKS & DESCRIPTOR'] || '')) ? false : null); }
+        else passed = eqv !== null ? eqv <= rules.passEqv : null;
+        const drop = graded.length >= 2 ? graded[graded.length - 2].v - graded[graded.length - 1].v : 0;
+        cls.students.push({ no: s.no, name: s.name, per: per, finalV: finalV, finalE: finalE, score: score, eqv: eqv, passed: passed, drop: drop, flagRisk: !isSHS && /risk/i.test(String(v['REMARKS'] || '')), final: isSHS ? graded.length === 3 : finalE !== null });
+    });
+    return cls;
+}
+function stats(students) {
+    const decided = students.filter(s => s.passed !== null);
+    return { n: students.length, avg: mean(students.filter(s => s.score !== null).map(s => s.score)), pass: decided.length ? decided.filter(s => s.passed).length / decided.length : null, failing: decided.filter(s => !s.passed).length };
+}
+function scopeClasses() {
+    return records.filter(r => { const f = r.rec.format === 'SHS' ? 'SHS' : 'COLLEGE'; return (!fmt || f === fmt) && (!$('fSY').value || r.x.sy === $('fSY').value) && (!$('fTerm').value || r.x.term === $('fTerm').value); }).map(analyzeRecord);
+}
+function studentIndex(classes) {
+    const map = new Map();
+    classes.forEach(c => c.students.forEach(s => { let e = map.get(s.no); if (!e) { e = { no: s.no, name: s.name, items: [] }; map.set(s.no, e); } e.items.push({ c: c, s: s }); }));
+    return Array.from(map.values()).map(e => {
+        e.fails = e.items.filter(i => i.s.passed === false);
+        e.avg = mean(e.items.filter(i => i.s.score !== null).map(i => i.s.score));
+        e.avgEqv = mean(e.items.filter(i => i.s.eqv !== null).map(i => i.s.eqv));
+        e.provisional = e.items.some(i => !i.s.final);
+        e.isSHS = e.items.some(i => i.c.format === 'SHS');
+        e.drops = e.items.filter(i => i.s.drop >= rules.dropPts); e.flags = e.items.filter(i => i.s.flagRisk);
+        e.outcome = outcomeOf(e); return e;
+    });
+}
+function outcomeOf(e) {
+    if (e.provisional) return e.fails.length ? 'At risk (pending finals)' : 'Pending final grades';   // honors / promotion only on final grades
+    if (e.fails.length >= rules.retainAt) return 'Retention review';
+    if (e.fails.length >= 1) return 'Summer remediation';
+    if (e.isSHS) { if (e.avg === null) return '—'; if (e.avg >= rules.highestSHS) return 'With Highest Honors'; if (e.avg >= rules.highSHS) return 'With High Honors'; if (e.avg >= rules.honorsSHS) return 'With Honors'; return 'Promoted'; }
+    if (e.avgEqv !== null && e.avgEqv <= rules.deansEqv) return "Dean's Lister";
+    return e.avg === null ? '—' : 'Promoted';
+}
+const outcomeKind = o => /Retention/.test(o) ? 'bad' : /remediation|At risk/.test(o) ? 'warn' : /Honors|Dean/.test(o) ? 'ok' : '';
+const needsWatch = e => e.fails.length >= rules.riskFails || e.drops.length || e.flags.length;
+
+function bars(items, fmtv) {
+    const w = el('div', 'bars');
+    items.forEach(it => {
+        const r = el('div', 'brow'); const l = el('span', 'blabel', it.label); l.title = it.label; r.appendChild(l);
+        const tr = el('span', 'btrack'), fl = el('span', 'bfill' + (it.warn ? ' warn' : '')); fl.style.width = Math.max(0, Math.min(100, it.value === null ? 0 : it.value)) + '%'; tr.appendChild(fl); r.appendChild(tr);
+        r.appendChild(el('span', 'bval', it.value === null ? '—' : fmtv(it.value))); w.appendChild(r);
+    });
+    return w;
+}
+function growthChart(classes) {
+    const NS = 'http://www.w3.org/2000/svg', W = 320, H = 130, P = 22;
+    const svg = document.createElementNS ? document.createElementNS(NS, 'svg') : el('svg');
+    svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H); svg.setAttribute('class', 'growth');
+    const series = [['COLLEGE', 'Tertiary', '#6366f1', ['Prelims', 'Midterm', 'Pre-Finals', 'Finals']], ['SHS', 'SHS', '#f59e0b', ['Term 1', 'Term 2', 'Term 3']]];
+    const out = el('div'); let any = false; const legend = el('div', 'legend');
+    const mk = (n, a) => { const e = document.createElementNS ? document.createElementNS(NS, n) : el(n); Object.keys(a).forEach(k => e.setAttribute(k, a[k])); return e; };
+    [0, 25, 50, 75, 100].forEach(g => { const y = H - P - (H - 2 * P) * g / 100; svg.appendChild(mk('line', { x1: P, x2: W - 8, y1: y, y2: y, stroke: 'currentColor', 'stroke-opacity': '.15' })); const t = mk('text', { x: 2, y: y + 3, 'font-size': 8, fill: 'currentColor', 'fill-opacity': '.6' }); t.textContent = g; svg.appendChild(t); });
+    series.forEach(sr => {
+        const cs = classes.filter(c => c.format === sr[0]); if (!cs.length) return;
+        const pts = sr[3].map((_, i) => mean(cs.flatMap(c => c.students.map(s => s.per[i] && s.per[i].v)).filter(v => v !== null && v !== undefined)));
+        const n = sr[3].length, xs = i => P + (W - P - 8) * (n === 1 ? .5 : i / (n - 1)), ys = v => H - P - (H - 2 * P) * Math.max(0, Math.min(100, v)) / 100;
+        const valid = pts.map((v, i) => v === null ? null : [xs(i), ys(v), v]).filter(Boolean); if (!valid.length) return; any = true;
+        svg.appendChild(mk('polyline', { points: valid.map(p => p[0] + ',' + p[1]).join(' '), fill: 'none', stroke: sr[2], 'stroke-width': 2 }));
+        valid.forEach(p => { svg.appendChild(mk('circle', { cx: p[0], cy: p[1], r: 3, fill: sr[2] })); const t = mk('text', { x: p[0] - 8, y: p[1] - 6, 'font-size': 8, fill: 'currentColor' }); t.textContent = f1(p[2]); svg.appendChild(t); });
+        sr[3].forEach((lb, i) => { const t = mk('text', { x: xs(i) - 12, y: H - 6, 'font-size': 7.5, fill: 'currentColor', 'fill-opacity': '.7' }); t.textContent = lb; svg.appendChild(t); });
+        const lg = el('span', 'lg'); const dot = el('i'); dot.style.background = sr[2]; lg.appendChild(dot); lg.appendChild(document.createTextNode(sr[1])); legend.appendChild(lg);
+    });
+    if (!any) return el('p', 'note', 'No period grades yet.');
+    out.appendChild(svg); out.appendChild(legend); return out;
+}
+
+// ---- views ----
+function viewOverview(body, classes) {
+    const idx = studentIndex(classes), all = [].concat.apply([], classes.map(c => c.students)), st = stats(all);
+    const kp = el('div', 'kpis');
+    [['Classes', classes.length], ['Students', idx.length], ['Average grade', f1(st.avg)], ['Pass rate', pct(st.pass)], ['On watchlist', idx.filter(needsWatch).length]].forEach(k => { const c = el('div', 'kpi'); c.appendChild(el('b', '', String(k[1]))); c.appendChild(el('span', '', k[0])); kp.appendChild(c); });
+    body.appendChild(kp);
+    const grid = el('div', 'dgrid'); body.appendChild(grid);
+    const sec = classes.map(c => ({ c: c, s: stats(c.students) })).sort((a, b) => (a.s.pass === null) - (b.s.pass === null) || a.s.pass - b.s.pass);
+    grid.appendChild(panel('Pass rate by section', bars(sec.map(x => ({ label: (x.c.section || x.c.key) + (x.c.subject ? ' · ' + x.c.subject : ''), value: x.s.pass === null ? null : x.s.pass * 100, warn: x.s.pass !== null && x.s.pass < .75 })), v => Math.round(v) + '%'), 'Lowest first'));
+    const bySubj = new Map(); classes.forEach(c => { const k = c.subject || c.key; (bySubj.get(k) || bySubj.set(k, []).get(k)).push.apply(bySubj.get(k), c.students); });
+    const subj = Array.from(bySubj.entries()).map(([k, s]) => ({ k: k, s: stats(s) })).sort((a, b) => (a.s.avg === null) - (b.s.avg === null) || a.s.avg - b.s.avg);
+    grid.appendChild(panel('Average grade by subject', bars(subj.map(x => ({ label: x.k, value: x.s.avg, warn: x.s.avg !== null && x.s.avg < 75 })), v => f1(v)), 'Lowest first, to spot difficult subjects'));
+    grid.appendChild(panel('Grade growth by period', growthChart(classes), 'Average grade per period, all students in scope'));
+    const group = (keyf) => { const m = new Map(); classes.forEach(c => { const k = keyf(c) || '—'; if (!m.has(k)) m.set(k, []); m.get(k).push(c); }); return Array.from(m.entries()).map(([k, cs]) => { const s = stats([].concat.apply([], cs.map(c => c.students))); return { k: k, classes: cs.length, s: s }; }); };
+    const camp = group(c => c.campus).sort((a, b) => (b.s.pass || 0) - (a.s.pass || 0));
+    grid.appendChild(panel('Campus scorecard', table(['#', 'Campus', 'Classes', 'Students', 'Avg', 'Pass rate'], camp.map((r, i) => ({ cells: [i + 1, r.k, r.classes, r.s.n, f1(r.s.avg), pct(r.s.pass)] }))), 'Ranked by pass rate. On-time submission, attendance and standardized-exam columns need extra data (later phases).'));
+    const teach = group(c => c.teacher).sort((a, b) => (a.s.pass === null) - (b.s.pass === null) || a.s.pass - b.s.pass);
+    grid.appendChild(panel('Teacher load vs results', table(['Teacher', 'Classes', 'Students', 'Avg', 'Pass rate'], teach.map(r => ({ cls: r.s.pass !== null && r.s.pass < .75 ? 'r-risk' : '', cells: [r.k, r.classes, r.s.n, f1(r.s.avg), pct(r.s.pass)] }))), 'Class size and workload next to pass rate'));
+}
+function viewClasses(body, classes) {
+    if (!dashClass || !classes.some(c => c.path === dashClass)) dashClass = classes[0].path;
+    const sel = el('select'); classes.forEach(c => { const o = el('option', '', c.key + (c.teacher ? ' · ' + c.teacher : '')); o.value = c.path; sel.appendChild(o); }); sel.value = dashClass;
+    sel.onchange = () => { dashClass = sel.value; renderDash(); };
+    const bar = el('div', 'row2'); bar.appendChild(sel);
+    const c = classes.find(x => x.path === dashClass), s = stats(c.students);
+    bar.appendChild(el('span', 'note', s.n + ' students · average ' + f1(s.avg) + ' · pass rate ' + pct(s.pass) + ' · failing ' + s.failing));
+    body.appendChild(bar);
+    const failCell = (q, isSHS) => q.v !== null && (isSHS ? q.v < rules.passSHS : (q.e !== null && q.e > rules.passEqv));
+    const rows = c.students.map(s2 => {
+        const st = s2.passed === false ? chip('Failing', 'bad') : s2.passed ? chip('Passing', 'ok') : chip('In progress', '');
+        const cells = [s2.no, s2.name].concat(s2.per.map(q => { const d = el('span', failCell(q, c.format === 'SHS') ? 'cfail' : '', q.v === null ? '—' : f1(q.v)); if (q.e !== null) d.title = 'Equivalent ' + q.e; return d; }));
+        cells.push(s2.finalV !== null ? f1(s2.finalV) : (s2.finalE !== null ? String(s2.finalE) : '—'));
+        const sc = el('span'); sc.appendChild(st); if (s2.flagRisk) sc.appendChild(chip('At risk', 'warn')); cells.push(sc);
+        return { cls: s2.passed === false ? 'r-fail' : s2.flagRisk ? 'r-risk' : '', cells: cells };
+    });
+    body.appendChild(table(['No.', 'Student'].concat(c.periods.map(p => p.replace('PRE-FINALS', 'PRE-FIN.')), ['Final', 'Status']), rows, 'roster'));
+}
+function viewWatch(body, classes) {
+    const list = studentIndex(classes).filter(needsWatch).sort((a, b) => b.fails.length - a.fails.length || b.drops.length - a.drops.length);
+    body.appendChild(el('p', 'note', list.length + ' student(s): failing ' + rules.riskFails + '+ subjects, dropping ' + rules.dropPts + '+ points between periods, or flagged “At risk” by the class record. Adjust under Rules.'));
+    body.appendChild(table(['Student', 'No.', 'Failing subjects', 'Sharp drops', 'Class-record flag'], list.map(e => ({
+        cls: e.fails.length >= rules.riskFails ? 'r-fail' : 'r-risk',
+        cells: [e.name, e.no, e.fails.map(i => i.c.subject || i.c.key).join(', ') || '—', e.drops.map(i => (i.c.subject || i.c.key) + ' −' + f1(i.s.drop)).join(', ') || '—', e.flags.length ? 'At risk' : '—']
+    }))));
+}
+function viewHonors(body, classes) {
+    const idx = studentIndex(classes).sort((a, b) => a.outcome.localeCompare(b.outcome) || a.name.localeCompare(b.name));
+    const counts = {}; idx.forEach(e => { counts[e.outcome] = (counts[e.outcome] || 0) + 1; });
+    const sm = el('div', 'kpis'); Object.keys(counts).sort().forEach(k => { const c = el('div', 'kpi'); c.appendChild(el('b', '', String(counts[k]))); c.appendChild(el('span', '', k)); sm.appendChild(c); });
+    body.appendChild(sm);
+    body.appendChild(el('p', 'note', 'Outcomes use the Rules (honors and retention cutoffs are editable defaults). Honors, remediation and retention are only decided once every grade is final; until then students show as pending.'));
+    body.appendChild(table(['Student', 'No.', 'Average', 'Failing', 'Basis', 'Outcome'], idx.map(e => ({ cells: [e.name, e.no, f1(e.avg), e.fails.length, e.provisional ? 'Provisional' : 'Final', chip(e.outcome, outcomeKind(e.outcome))] }))));
+}
+function viewCard(body, classes) {
+    const idx = studentIndex(classes).sort((a, b) => a.name.localeCompare(b.name));
+    if (!dashStudent || !idx.some(e => e.no === dashStudent)) dashStudent = idx[0].no;
+    const sel = el('select'); idx.forEach(e => { const o = el('option', '', e.name + ' (' + e.no + ')'); o.value = e.no; sel.appendChild(o); }); sel.value = dashStudent;
+    sel.onchange = () => { dashStudent = sel.value; renderDash(); };
+    const pb = el('button', 'btn sm primary', '🖨 Print'); pb.onclick = () => window.print();
+    const bar = el('div', 'row2'); bar.appendChild(sel); bar.appendChild(pb); body.appendChild(bar);
+    const e = idx.find(x => x.no === dashStudent), card = el('div', 'rcard'); card.id = 'cardPrint';
+    card.appendChild(el('h2', '', 'Report Card')); card.appendChild(el('p', '', e.name + ' · ' + e.no));
+    card.appendChild(el('p', 'note', [e.items[0].c.campus, 'S.Y. ' + (e.items[0].c.sy || '—'), e.items[0].c.term].filter(Boolean).join(' · ')));
+    card.appendChild(table(['Subject', 'Teacher', 'Period grades', 'Final', 'Result'], e.items.map(i => ({ cells: [i.c.subject || i.c.key, i.c.teacher, i.s.per.map((q, k) => (i.c.format === 'SHS' ? 'T' + (k + 1) : ['P', 'M', 'PF', 'F'][k]) + ' ' + (q.v === null ? '—' : f1(q.v))).join('  '), i.s.finalV !== null ? f1(i.s.finalV) : (i.s.finalE !== null ? String(i.s.finalE) : '—'), i.s.passed === false ? 'Failed' : i.s.passed ? 'Passed' : 'In progress'], cls: i.s.passed === false ? 'r-fail' : '' }))));
+    card.appendChild(el('p', '', 'Average: ' + f1(e.avg) + ' · Failing subjects: ' + e.fails.length + ' · Outcome: ' + e.outcome + (e.provisional ? ' (provisional)' : '')));
+    card.appendChild(el('p', 'note', 'Attendance and missing-task records will be added in a later update.'));
+    body.appendChild(card);
+}
+function renderDash() {
+    const body = $('dashBody'); body.innerHTML = '';
+    const classes = scopeClasses();
+    if (!classes.length) { body.appendChild(el('p', 'note', 'No records in this scope. Change the filters above.')); return; }
+    ({ overview: viewOverview, classes: viewClasses, watch: viewWatch, honors: viewHonors, card: viewCard })[dashTab](body, classes);
+}
+function refreshDash() { if (!$('dashView').classList.contains('hidden')) renderDash(); }
+
+// ---- navigation + rules panel ----
+$('viewSeg').addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    Array.from($('viewSeg').children).forEach(x => x.classList.toggle('on', x === b));
+    const dash = b.dataset.v === 'dash'; $('recordsView').classList.toggle('hidden', dash); $('dashView').classList.toggle('hidden', !dash); if (dash) renderDash();
+});
+$('dashSeg').addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return; dashTab = b.dataset.t;
+    Array.from($('dashSeg').children).forEach(x => x.classList.toggle('on', x === b)); renderDash();
+});
+(function initRules() {
+    const box = $('rulesGrid');
+    RULE_DEFS.forEach(d => {
+        const w = el('label', 'rl'); w.appendChild(el('span', '', d[1])); const i = el('input'); i.type = 'number'; i.step = 'any'; i.value = rules[d[0]];
+        i.onchange = () => { const v = parseFloat(i.value); rules[d[0]] = isFinite(v) ? v : d[2]; i.value = rules[d[0]]; try { localStorage.setItem(RULES_KEY, JSON.stringify(rules)); } catch (e) {} renderDash(); };
+        w.appendChild(i); box.appendChild(w);
+    });
+    $('rulesReset').onclick = () => { RULE_DEFS.forEach(d => { rules[d[0]] = d[2]; }); try { localStorage.removeItem(RULES_KEY); } catch (e) {} Array.from(box.querySelectorAll('input')).forEach((i, k) => { i.value = RULE_DEFS[k][2]; }); renderDash(); };
+})();
 </script>
 </body>
 </html>
