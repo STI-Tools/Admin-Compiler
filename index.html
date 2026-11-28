@@ -72,6 +72,8 @@
     #dashBody.flexcol > .minitable.grow { flex:1; min-height:0; overflow:auto; background:var(--card); border:1px solid var(--line); border-radius:.9rem; }
     #dashBody.fit { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); grid-template-rows:auto repeat(2,minmax(14.5rem,1fr)); gap:.7rem; }
     #dashBody.fit .kpis4 { grid-column:1 / -1; margin:0; }
+    #dashBody.fit2 { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); grid-template-rows:auto repeat(2,minmax(14.5rem,1fr)); gap:.7rem; }
+    #dashBody.fit2 .kpis4 { grid-column:1 / -1; margin:0; }
     .row2 { display:flex; gap:.6rem; align-items:center; flex-wrap:wrap; }
     .kpis { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:.7rem; }
     .kpi { border:1px solid var(--line); background:var(--card); border-radius:.8rem; padding:.6rem .9rem; display:flex; flex-direction:column; }
@@ -106,7 +108,7 @@
     details.rules { position:relative; } details.rules summary { cursor:pointer; font-size:.8rem; font-weight:600; }
     .rulesbox { position:absolute; right:0; top:1.8rem; z-index:5; width:min(360px,90vw); max-height:60vh; overflow:auto; background:var(--card); border:1px solid var(--border); border-radius:.7rem; padding:.6rem; box-shadow:0 12px 30px rgb(0 0 0/.3); display:flex; flex-direction:column; gap:.4rem; }
     #rulesGrid { display:flex; flex-direction:column; gap:.3rem; } .rl { display:flex; justify-content:space-between; align-items:center; gap:.5rem; font-size:.76rem; } .rl input { width:5rem; }
-    @media (max-width:1100px) { #dashBody.fit { grid-template-columns:repeat(2,minmax(0,1fr)); grid-template-rows:auto; grid-auto-rows:minmax(18rem,auto); } .kpis4 { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+    @media (max-width:1100px) { #dashBody.fit2 { grid-template-columns:1fr; grid-template-rows:auto; grid-auto-rows:minmax(18rem,auto); } #dashBody.fit { grid-template-columns:repeat(2,minmax(0,1fr)); grid-template-rows:auto; grid-auto-rows:minmax(18rem,auto); } .kpis4 { grid-template-columns:repeat(2,minmax(0,1fr)); } }
     @media (max-width:640px) { #dashBody.fit { grid-template-columns:1fr; } .kpis4 { grid-template-columns:1fr; } }
     @media (max-width:860px) { .c-src, .c-sy { display:none; } .toolbar input[type=text] { width:7rem; } }
 </style>
@@ -165,7 +167,8 @@
         </div>
         <div class="pane hidden" id="dashView">
             <div class="toolbar">
-                <div class="seg" id="dashSeg"><button type="button" data-t="overview" class="on">Overview</button><button type="button" data-t="classes">Classes</button><button type="button" data-t="watch">Watchlist</button><button type="button" data-t="honors">Honors &amp; promotion</button></div>
+                <div class="seg" id="dashSeg"><button type="button" data-t="overview" class="on">Overview</button><button type="button" data-t="history">History</button><button type="button" data-t="classes">Classes</button><button type="button" data-t="watch">Watchlist</button><button type="button" data-t="honors">Honors &amp; promotion</button></div>
+                <select id="histMode" class="hidden" title="What to compare the latest period with"><option value="prev">vs previous period</option><option value="lastyear">vs same term last year</option><option value="first">vs earliest on record</option></select>
                 <span class="grow"></span>
                 <details class="rules"><summary>⚙ Rules</summary><div class="rulesbox"><p class="note">Editable defaults. Confirm them against your grading policy. They are saved on this device.</p><div id="rulesGrid"></div><button type="button" class="btn sm" id="rulesReset">Reset to defaults</button></div></details>
             </div>
@@ -394,7 +397,18 @@ async function getSnapshot() {
 }
 const toRow = (rec, path, selected) => ({ path: path, rec: rec, x: extractRecord(rec), selected: !!selected });
 const sortRows = () => records.sort((a, b) => (b.x.sy + a.rec.format + a.rec.classKey).localeCompare(a.x.sy + b.rec.format + b.rec.classKey));
-function redraw() { sortRows(); buildFilters(); applyFilterSelection(); renderTable(); }
+function dedupeRecords() {   // same class + campus + school year (+ semester for Tertiary): keep the most recently updated file
+    const best = new Map();
+    records.forEach(r => {
+        const f = r.rec.format === 'SHS' ? 'SHS' : 'COLLEGE', ci = r.x.metaHeaders.indexOf(f === 'SHS' ? 'Campus' : 'Branch');
+        const campus = String(ci < 0 ? '' : r.x.metaVals[ci] || '').toLowerCase().replace(/\s*-\s*/g, '-').trim();
+        const key = [f, String(r.rec.classKey).toLowerCase(), campus, r.x.sy, f === 'COLLEGE' ? r.x.term : ''].join('|');
+        const cur = best.get(key);
+        if (!cur || String(r.rec.updatedAt || '') > String(cur.rec.updatedAt || '')) best.set(key, r);
+    });
+    records = Array.from(best.values());
+}
+function redraw() { dedupeRecords(); sortRows(); buildFilters(); applyFilterSelection(); renderTable(); }
 
 // Downloads individual record files (4 at a time). Used for the no-snapshot fallback and for records newer than the snapshot.
 async function fetchRecordFiles(files, label) {
@@ -594,7 +608,8 @@ const RULE_DEFS = [
     ['riskFails', 'At-risk: failing subjects (≥)', 2], ['dropPts', 'Sharp drop between periods (points ≥)', 10],
     ['retainAt', 'Retention review: failing subjects (≥)', 3],
     ['honorsSHS', 'SHS honors average (≥)', 90], ['highSHS', 'SHS high honors average (≥)', 95], ['highestSHS', 'SHS highest honors average (≥)', 98],
-    ['deansEqv', "College dean's list average equivalent (≤)", 1.75]
+    ['deansEqv', "College dean's list average equivalent (≤)", 1.75],
+    ['trendPts', 'History: steady band (± points)', 2], ['minStudents', 'History: min students per subject', 15]
 ];
 const rules = {}; RULE_DEFS.forEach(d => { rules[d[0]] = d[2]; });
 try { Object.assign(rules, JSON.parse(localStorage.getItem(RULES_KEY) || '{}')); } catch (e) {}
@@ -640,8 +655,8 @@ function stats(students) {
     const decided = students.filter(s => s.passed !== null);
     return { n: students.length, avg: mean(students.filter(s => s.score !== null).map(s => s.score)), pass: decided.length ? decided.filter(s => s.passed).length / decided.length : null, failing: decided.filter(s => !s.passed).length };
 }
-function scopeClasses() {
-    return records.filter(r => { const f = r.rec.format === 'SHS' ? 'SHS' : 'COLLEGE'; return (!fmt || f === fmt) && (!$('fSY').value || r.x.sy === $('fSY').value) && (!$('fTerm').value || r.x.term === $('fTerm').value); }).map(analyzeRecord);
+function scopeClasses(allPeriods) {
+    return records.filter(r => { const f = r.rec.format === 'SHS' ? 'SHS' : 'COLLEGE'; return (!fmt || f === fmt) && (allPeriods || ((!$('fSY').value || r.x.sy === $('fSY').value) && (!$('fTerm').value || r.x.term === $('fTerm').value))); }).map(analyzeRecord);
 }
 function studentIndex(classes) {
     const map = new Map();
@@ -676,22 +691,24 @@ function bars(items, fmtv, lo) {
     });
     return w;
 }
-function lineChart(title, labels, vals, color) {
-    const NS = 'http://www.w3.org/2000/svg', W = 250, H = 215, L = 28, R = 22, T = 20, B = 28, PADX = 14;
+function lineChart(title, labels, vals, color, opt) {
+    opt = opt || {};
+    const NS = 'http://www.w3.org/2000/svg', W = opt.W || 250, H = 215, L = 28, R = 22, T = 20, B = 28, PADX = 14;
     const mkS = (n, a) => { const e = document.createElementNS ? document.createElementNS(NS, n) : el(n); Object.keys(a).forEach(k => e.setAttribute(k, a[k])); return e; };
     const wrap = el('div', 'lchart'); wrap.appendChild(el('div', 'ltitle', title));
     const nums = vals.filter(v => v !== null);
     if (!nums.length) { wrap.appendChild(el('p', 'note', 'No grades yet.')); return wrap; }
     let lo = Math.max(0, Math.floor((Math.min.apply(null, nums) - 5) / 5) * 5), hi = Math.min(100, Math.ceil((Math.max.apply(null, nums) + 5) / 5) * 5);
-    if (hi - lo < 10) hi = Math.min(100, lo + 10);
+    const span = Math.max(15, Math.ceil((hi - lo) / 15) * 15); hi = lo + span; if (hi > 100) { hi = 100; lo = Math.max(0, 100 - span); }   // three equal steps of a multiple of 5
     const svg = mkS('svg', { viewBox: '0 0 ' + W + ' ' + H, class: 'growth' });
     const ys = v => T + (H - T - B) * (1 - (v - lo) / (hi - lo)), xs = i => L + PADX + (W - L - R - PADX - 6) * (labels.length === 1 ? .5 : i / (labels.length - 1));
     for (let g = 0; g <= 3; g++) { const v = lo + (hi - lo) * g / 3, y = ys(v); svg.appendChild(mkS('line', { x1: L, x2: W - R, y1: y, y2: y, stroke: 'currentColor', 'stroke-opacity': '.12' })); const t = mkS('text', { x: L - 5, y: y + 3.5, 'font-size': 10, 'text-anchor': 'end', fill: 'currentColor', 'fill-opacity': '.6' }); t.textContent = Math.round(v); svg.appendChild(t); }
     const pts = vals.map((v, i) => v === null ? null : [xs(i), ys(v), v]).filter(Boolean);
     svg.appendChild(mkS('polygon', { points: [[pts[0][0], H - B]].concat(pts.map(p => [p[0], p[1]])).concat([[pts[pts.length - 1][0], H - B]]).map(p => p.join(',')).join(' '), fill: color, 'fill-opacity': '.16' }));
     svg.appendChild(mkS('polyline', { points: pts.map(p => p[0] + ',' + p[1]).join(' '), fill: 'none', stroke: color, 'stroke-width': 2.8, 'stroke-linejoin': 'round' }));
-    pts.forEach(p => { svg.appendChild(mkS('circle', { cx: p[0], cy: p[1], r: 4, fill: color })); const t = mkS('text', { x: p[0], y: p[1] - 9, 'font-size': 12, 'font-weight': 700, 'text-anchor': 'middle', fill: 'currentColor' }); t.textContent = f1(p[2]); svg.appendChild(t); });
-    labels.forEach((lb, i) => { const t = mkS('text', { x: xs(i), y: H - 9, 'font-size': 10.5, 'text-anchor': 'middle', fill: 'currentColor', 'fill-opacity': '.75' }); t.textContent = lb; svg.appendChild(t); });
+    pts.forEach((p, k) => { const hollow = opt.partial && opt.partial[vals.indexOf(p[2])]; const c = mkS('circle', { cx: p[0], cy: p[1], r: 4, fill: color }); if (hollow) { c.setAttribute('style', 'fill:var(--card)'); c.setAttribute('stroke', color); c.setAttribute('stroke-width', 2.5); } svg.appendChild(c); const t = mkS('text', { x: p[0], y: p[1] - 9, 'font-size': 12, 'font-weight': 700, 'text-anchor': 'middle', fill: 'currentColor' }); t.textContent = (opt.fmtv || f1)(p[2]); svg.appendChild(t); });
+    const spacing = (W - L - R - PADX - 6) / Math.max(1, labels.length - 1), step = Math.max(1, Math.ceil(54 / spacing));
+    labels.forEach((lb, i) => { if ((labels.length - 1 - i) % step) return; const t = mkS('text', { x: xs(i), y: H - 9, 'font-size': 10.5, 'text-anchor': 'middle', fill: 'currentColor', 'fill-opacity': '.75' }); t.textContent = lb; svg.appendChild(t); });
     wrap.appendChild(svg); return wrap;
 }
 function donut(parts, center, sub) {
@@ -786,13 +803,116 @@ function viewHonors(body, classes) {
     body.appendChild(el('p', 'note', 'Outcomes use the Rules (honors and retention cutoffs are editable defaults). Honors, remediation and retention are only decided once every grade is final; until then students show as pending.'));
     body.appendChild(table(['Student', 'No.', 'Average', 'Failing', 'Basis', 'Outcome'], idx.map(e => ({ cells: [e.name, e.no, f1(e.avg), e.fails.length, e.provisional ? 'Provisional' : 'Final', chip(e.outcome, outcomeKind(e.outcome))] }))));
 }
+// ---- history: compare periods and teachers over time ----
+function shortSY(sy) { const m = String(sy || '').match(/(\d{4})\D+(\d{4})/); return m ? m[1].slice(2) + '-' + m[2].slice(2) : (sy || '—'); }
+const termIdx = t => /1st/i.test(t) ? 1 : /2nd/i.test(t) ? 2 : /summer/i.test(t) ? 3 : 9;
+function periodOf(c) {
+    if (!c.sy) return null; const y = parseInt(c.sy, 10) || 0;
+    if (c.format === 'SHS') return { key: c.sy, label: 'SY ' + shortSY(c.sy), order: y * 10, y: y, t: 0 };   // SHS: one record per school year
+    const ti = termIdx(c.term);
+    return { key: c.sy + '|' + c.term, label: shortSY(c.sy) + ' ' + c.term.replace('Semester', 'Sem').replace('1st Sem', '1st').replace('2nd Sem', '2nd'), order: y * 10 + ti, y: y, t: ti };
+}
+function histData(classes) {
+    const out = {};
+    ['COLLEGE', 'SHS'].forEach(f => {
+        const per = new Map();
+        classes.filter(c => c.format === f).forEach(c => { const p = periodOf(c); if (!p) return; if (!per.has(p.key)) per.set(p.key, { p: p, classes: [] }); per.get(p.key).classes.push(c); });
+        const list = Array.from(per.values()).sort((a, b) => a.p.order - b.p.order);
+        list.forEach(e => { const all = [].concat.apply([], e.classes.map(c => c.students)); e.all = all; e.st = stats(all); e.complete = all.length > 0 && all.filter(s => s.final).length / all.length >= .8; });
+        out[f] = list;
+    });
+    return out;
+}
+function baselineFor(list, mode) {
+    if (list.length < 2) return null; const b = list[list.length - 1]; let a = null;
+    if (mode === 'first') a = list[0];
+    else if (mode === 'lastyear') a = list.find(e => e.p.t === b.p.t && e.p.y === b.p.y - 1) || null;
+    else a = list[list.length - 2];
+    return a && a !== b ? { a: a, b: b } : null;
+}
+function groupBy(classes, keyf, labelf) {
+    const m = new Map();
+    classes.forEach(c => { const k = keyf(c); if (!k) return; if (!m.has(k)) m.set(k, { name: labelf(c), subs: new Map() }); const g = m.get(k), sk = (c.subject || c.key).toLowerCase(); if (!g.subs.has(sk)) g.subs.set(sk, { label: c.subject || c.key, students: [] }); g.subs.get(sk).students.push.apply(g.subs.get(sk).students, c.students); });
+    return m;
+}
+// like-for-like: only subjects the same teacher taught in BOTH periods, weighted by this period's students
+function teacherDeltas(a, b) {
+    const A = groupBy(a.classes, c => normName(c.teacher), c => c.teacher), B = groupBy(b.classes, c => normName(c.teacher), c => c.teacher), rows = []; let skipped = 0;
+    B.forEach((tb, tk) => {
+        const ta = A.get(tk); if (!ta) { skipped++; return; }
+        let w = 0, sa = 0, sb = 0, pa = 0, pb = 0, pw = 0, n = 0;
+        tb.subs.forEach((xb, sk) => {
+            const xa = ta.subs.get(sk); if (!xa || xa.students.length < rules.minStudents || xb.students.length < rules.minStudents) return;
+            const A1 = stats(xa.students), B1 = stats(xb.students); if (A1.avg === null || B1.avg === null) return;
+            n++; w += xb.students.length; sa += A1.avg * xb.students.length; sb += B1.avg * xb.students.length;
+            if (A1.pass !== null && B1.pass !== null) { pw += xb.students.length; pa += A1.pass * xb.students.length; pb += B1.pass * xb.students.length; }
+        });
+        if (!n) { skipped++; return; }
+        rows.push({ name: tb.name, subjects: n, students: w, then: sa / w, now: sb / w, delta: (sb - sa) / w, passDelta: pw ? (pb - pa) / pw * 100 : null });
+    });
+    return { rows: rows, skipped: skipped };
+}
+function subjectDeltas(a, b) {
+    const bySub = e => { const m = new Map(); e.classes.forEach(c => { const k = (c.subject || c.key).toLowerCase(); if (!m.has(k)) m.set(k, { label: c.subject || c.key, students: [] }); m.get(k).students.push.apply(m.get(k).students, c.students); }); return m; };
+    const A = bySub(a), rows = [];
+    bySub(b).forEach((xb, k) => { const xa = A.get(k); if (!xa || xa.students.length < rules.minStudents || xb.students.length < rules.minStudents) return; const A1 = stats(xa.students), B1 = stats(xb.students); if (A1.avg === null || B1.avg === null) return; rows.push({ label: xb.label, students: xb.students.length, then: A1.avg, now: B1.avg, delta: B1.avg - A1.avg }); });
+    return rows;
+}
+const sgn = (v, d) => v === null || v === undefined ? '—' : (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v).toFixed(d === undefined ? 1 : d);
+const arrow = v => v === null ? '' : v >= rules.trendPts ? '▲ ' : v <= -rules.trendPts ? '▼ ' : '► ';
+const deltaChip = (v, d) => chip(sgn(v, d), v === null ? '' : v >= rules.trendPts ? 'ok' : v <= -rules.trendPts ? 'bad' : '');
+function viewHistory(body, classes) {
+    const H = histData(classes), mode = $('histMode').value || 'prev';
+    const fmts = ['COLLEGE', 'SHS'].filter(f => H[f].length), names = { COLLEGE: 'Tertiary', SHS: 'Senior High' };
+    if (!fmts.length) { body.className = 'flexcol'; body.appendChild(el('p', 'note', 'No records with a school year yet. History needs class records from at least two periods.')); return; }
+    const pairs = {}; let rows = [], subj = [], skipped = 0;
+    fmts.forEach(f => { const bl = baselineFor(H[f], mode); pairs[f] = bl; if (bl) { const td = teacherDeltas(bl.a, bl.b); rows = rows.concat(td.rows.map(r => Object.assign({ f: f }, r))); skipped += td.skipped; subj = subj.concat(subjectDeltas(bl.a, bl.b).map(r => Object.assign({ f: f }, r))); } });
+    const have = fmts.filter(f => pairs[f]);
+    const latest = [].concat.apply([], fmts.map(f => H[f][H[f].length - 1].all)), lst = stats(latest);
+    const baseAll = [].concat.apply([], have.map(f => pairs[f].a.all)), bst = stats([].concat.apply([], have.map(f => pairs[f].b.all)));
+    const bAvg = stats(baseAll);
+    const dAvg = have.length && bst.avg !== null && bAvg.avg !== null ? bst.avg - bAvg.avg : null, dPass = have.length && bst.pass !== null && bAvg.pass !== null ? (bst.pass - bAvg.pass) * 100 : null;
+    const totW = rows.reduce((a, r) => a + r.students, 0), adj = totW ? rows.reduce((a, r) => a + r.delta * r.students, 0) / totW : null;
+    const imp = rows.filter(r => r.delta >= rules.trendPts).length, dec = rows.filter(r => r.delta <= -rules.trendPts).length;
+    const lab = have.length ? have.map(f => (have.length > 1 ? names[f] + ' ' : '') + pairs[f].a.p.label).join(' / ') : '';
+    const trend = v => v === null ? '' : v >= rules.trendPts ? 'trending up' : v <= -rules.trendPts ? 'trending down' : 'holding steady';
+    const partialNote = have.some(f => !pairs[f].b.complete) ? ' · latest period still in progress' : '';
+    const k = el('div', 'kpis4');
+    k.appendChild(kpiCard('blue', 'Staff average grade', f1(lst.avg), have.length ? arrow(dAvg) + sgn(dAvg) + ' overall · ' + sgn(adj) + ' same-subject' : 'needs 2+ periods', '📈'));
+    k.appendChild(kpiCard('navy', 'Pass rate', pct(lst.pass), have.length ? arrow(dPass) + sgn(dPass, 1) + ' pts vs ' + lab + partialNote : 'needs 2+ periods', '🎯'));
+    k.appendChild(kpiCard('green', 'Teachers improving', rows.length ? imp + ' of ' + rows.length : '—', rows.length ? 'Δ ≥ +' + rules.trendPts + ' pts, same subjects' : 'no teacher/subject overlap yet', '▲'));
+    k.appendChild(kpiCard('yellow', 'Teachers declining', rows.length ? dec + ' of ' + rows.length : '—', rows.length ? (adj === null ? '' : 'staff ' + trend(adj)) + ' · Δ ≤ −' + rules.trendPts + ' pts' : 'compare against an earlier period', '▼'));
+    body.appendChild(k);
+
+    // trend charts: one panel per format, average grade + pass rate over time (hollow dot = period still in progress)
+    fmts.forEach(f => {
+        const list = H[f], lc = el('div', 'lcharts'), color = f === 'SHS' ? '#f5b800' : '#1aa7d6', W = fmts.length === 1 ? 380 : 330, partial = list.map(e => !e.complete);
+        lc.appendChild(lineChart('Average grade', list.map(e => e.p.label), list.map(e => e.st.avg), color, { W: W, partial: partial }));
+        lc.appendChild(lineChart('Pass rate (%)', list.map(e => e.p.label), list.map(e => e.st.pass === null ? null : e.st.pass * 100), color, { W: W, partial: partial, fmtv: v => Math.round(v) + '%' }));
+        const pn = panel(names[f] + ' trend', lc, list.length + ' period' + (list.length > 1 ? 's' : '') + ' on record · hollow dot = still in progress'); if (fmts.length === 1) pn.style.gridColumn = '1 / -1'; body.appendChild(pn);
+    });
+
+    const msg = txt => { const d = el('p', 'note', txt); return d; };
+    const noBase = !have.length ? msg(mode === 'lastyear' ? 'No record of the same term in the previous school year yet. Try “vs previous period”.' : 'Only one period on record so far. Add past years’ class records (re-upload them in the toolkit) to compare.') : null;
+    const tNote = 'Same teacher and same subject in both periods, ≥' + rules.minStudents + ' students each' + (have.length ? ' (' + lab + ' → latest)' : '') + '. Grades also reflect cohorts and grading practice, so read this as a signal, not a verdict.' + (skipped ? ' ' + skipped + ' teacher(s) skipped: nothing comparable.' : '');
+    const tt = rows.length ? table(['Teacher'].concat(fmts.length > 1 ? ['Level'] : [], ['Subjects', 'Then', 'Now', 'Δ grade', 'Δ pass', 'Trend']), rows.slice().sort((x, y) => Math.abs(y.delta) - Math.abs(x.delta)).map(r => ({ cells: [r.name].concat(fmts.length > 1 ? [names[r.f]] : [], [r.subjects, f1(r.then), f1(r.now), deltaChip(r.delta), r.passDelta === null ? '—' : sgn(r.passDelta, 0) + ' pts', chip(r.delta >= rules.trendPts ? 'Improving' : r.delta <= -rules.trendPts ? 'Declining' : 'Steady', r.delta >= rules.trendPts ? 'ok' : r.delta <= -rules.trendPts ? 'bad' : '')]) }))) : (noBase || msg('No teacher taught the same subject to ≥' + rules.minStudents + ' students in both periods.'));
+    body.appendChild(panel('Teacher movement', tt, tNote));
+    const st2 = subj.length ? table(['Subject'].concat(fmts.length > 1 ? ['Level'] : [], ['Then', 'Now', 'Δ grade']), subj.slice().sort((x, y) => Math.abs(y.delta) - Math.abs(x.delta)).map(r => ({ cells: [r.label].concat(fmts.length > 1 ? [names[r.f]] : [], [f1(r.then), f1(r.now), deltaChip(r.delta)]) }))) : (noBase || msg('No subject has ≥' + rules.minStudents + ' students in both periods.'));
+    body.appendChild(panel('Subject movement', st2, 'Shows whether a change is the subject getting harder or easier, across all teachers'));
+}
+
 function renderDash() {
+    syncDashChrome(true);
     const body = $('dashBody'); body.innerHTML = '';
-    const classes = scopeClasses();
+    const classes = scopeClasses(dashTab === 'history');
     if (!classes.length) { body.appendChild(el('p', 'note', 'No records in this scope. Change the filters above.')); return; }
-    body.className = dashTab === 'overview' ? 'fit' : 'flexcol';
-    ({ overview: viewOverview, classes: viewClasses, watch: viewWatch, honors: viewHonors })[dashTab](body, classes);
+    body.className = dashTab === 'overview' ? 'fit' : dashTab === 'history' ? 'fit2' : 'flexcol';
+    ({ overview: viewOverview, history: viewHistory, classes: viewClasses, watch: viewWatch, honors: viewHonors })[dashTab](body, classes);
     Array.from(body.children).forEach(c => { if (/minitable/.test(c.className)) c.className += ' grow'; });   // top-level tables fill the screen and scroll inside
+}
+function syncDashChrome(show) {   // history ignores the school-year / term filters (it compares periods itself)
+    const hist = !!show && dashTab === 'history';
+    $('histMode').classList.toggle('hidden', !hist); $('fSY').classList.toggle('hidden', hist); $('fTerm').classList.toggle('hidden', hist);
 }
 function refreshDash() { if (!$('dashView').classList.contains('hidden')) renderDash(); }
 
@@ -800,8 +920,9 @@ function refreshDash() { if (!$('dashView').classList.contains('hidden')) render
 $('viewSeg').addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return;
     Array.from($('viewSeg').children).forEach(x => x.classList.toggle('on', x === b));
-    const dash = b.dataset.v === 'dash'; $('recordsView').classList.toggle('hidden', dash); $('dashView').classList.toggle('hidden', !dash); if (dash) renderDash();
+    const dash = b.dataset.v === 'dash'; $('recordsView').classList.toggle('hidden', dash); $('dashView').classList.toggle('hidden', !dash); syncDashChrome(dash); if (dash) renderDash();
 });
+$('histMode').onchange = () => renderDash();
 $('dashSeg').addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return; dashTab = b.dataset.t;
     Array.from($('dashSeg').children).forEach(x => x.classList.toggle('on', x === b)); renderDash();
