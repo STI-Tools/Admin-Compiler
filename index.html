@@ -19,7 +19,7 @@
     * { box-sizing:border-box; }
     html, body { height:100%; }
     body { margin:0; font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif; background:var(--bg); color:var(--text); font-size:14px; }
-    .app { height:100dvh; display:flex; flex-direction:column; max-width:1280px; margin:0 auto; padding:.6rem .8rem; gap:.5rem; }
+    .app { height:100dvh; display:flex; flex-direction:column; max-width:1500px; margin:0 auto; padding:.6rem .8rem; gap:.5rem; }
     .hidden { display:none !important; }
     .bar { display:flex; align-items:center; gap:.6rem; }
     .brand { font-weight:700; font-size:1rem; display:flex; align-items:center; gap:.5rem; }
@@ -66,20 +66,33 @@
     .pane { flex:1; min-height:0; display:flex; flex-direction:column; gap:.5rem; }
     #dashBody { flex:1; min-height:0; overflow:auto; padding-right:.2rem; }
     .row2 { display:flex; gap:.6rem; align-items:center; flex-wrap:wrap; margin-bottom:.5rem; }
-    .kpis { display:grid; grid-template-columns:repeat(auto-fit,minmax(120px,1fr)); gap:.5rem; margin-bottom:.6rem; }
-    .kpi { border:1px solid var(--line); background:var(--surface); border-radius:.65rem; padding:.45rem .7rem; display:flex; flex-direction:column; }
-    .kpi b { font-size:1.35rem; line-height:1.1; } .kpi span { font-size:.72rem; color:var(--muted); }
-    .dgrid { display:grid; grid-template-columns:repeat(auto-fit,minmax(310px,1fr)); gap:.6rem; align-items:start; }
-    .dpanel { border:1px solid var(--line); background:var(--surface); border-radius:.7rem; padding:.55rem .7rem; min-width:0; }
-    .dpanel h3 { margin:0 0 .25rem; font-size:.85rem; } .dpanel .note { margin:0 0 .4rem; }
-    .bars { display:flex; flex-direction:column; gap:.28rem; max-height:15rem; overflow:auto; }
-    .brow { display:grid; grid-template-columns:minmax(80px,38%) 1fr 3rem; gap:.4rem; align-items:center; font-size:.76rem; }
+    .kpis { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:.7rem; margin-bottom:.8rem; }
+    .kpi { border:1px solid var(--line); background:var(--surface); border-radius:.8rem; padding:.7rem .9rem; display:flex; flex-direction:column; }
+    .kpi b { font-size:2rem; line-height:1.1; } .kpi span { font-size:.8rem; color:var(--muted); }
+    .kpis4 { display:grid; grid-template-columns:repeat(4,1fr); gap:.8rem; margin-bottom:.8rem; }
+    .kcard { position:relative; overflow:hidden; border-radius:.95rem; padding:1rem 1.25rem; min-height:8.6rem; display:flex; flex-direction:column; justify-content:center; gap:.15rem; color:#fff; box-shadow:0 6px 16px rgb(0 0 0/.18); }
+    .kcard.blue { background:linear-gradient(135deg,#4f7cff,#3552d6); } .kcard.teal { background:linear-gradient(135deg,#14b8d4,#0b86a3); }
+    .kcard.green { background:linear-gradient(135deg,#34b883,#1d8a5f); } .kcard.orange { background:linear-gradient(135deg,#f5a524,#d9780a); }
+    .klabel { font-size:1rem; font-weight:600; opacity:.92; position:relative; } .kval { font-size:3rem; line-height:1.05; font-weight:800; position:relative; } .ksub { font-size:.82rem; opacity:.88; position:relative; }
+    .kicon { position:absolute; right:1rem; top:50%; transform:translateY(-50%); font-size:3.4rem; opacity:.22; }
+    .drow { display:grid; gap:.8rem; margin-bottom:.8rem; align-items:stretch; }
+    .drow.w21 { grid-template-columns:2fr 1fr; } .drow.e2 { grid-template-columns:1fr 1fr; }
+    .dpanel { border:1px solid var(--line); background:var(--surface); border-radius:.95rem; padding:.9rem 1.1rem; min-width:0; display:flex; flex-direction:column; }
+    .dpanel.tall { height:23rem; } .dpanel h3 { margin:0 0 .15rem; font-size:1.1rem; } .dpanel .note { margin:0 0 .55rem; font-size:.8rem; }
+    .dpb { flex:1; min-height:0; overflow:auto; }
+    .bars { display:flex; flex-direction:column; gap:.5rem; }
+    .brow { display:grid; grid-template-columns:minmax(130px,44%) 1fr 3.6rem; gap:.6rem; align-items:center; font-size:.88rem; }
     .blabel { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-    .btrack { height:.6rem; background:var(--line); border-radius:999px; overflow:hidden; } .bfill { display:block; height:100%; background:var(--primary); border-radius:999px; } .bfill.warn { background:var(--bad); }
-    .bval { text-align:right; color:var(--muted); }
-    .growth { width:100%; height:auto; color:var(--text); } .legend { display:flex; gap:.8rem; font-size:.72rem; color:var(--muted); } .legend .lg i { display:inline-block; width:.6rem; height:.6rem; border-radius:50%; margin-right:.25rem; }
-    .minitable { overflow:auto; max-height:15rem; } .dpanel .minitable { max-height:14rem; } #dashBody > .minitable { max-height:none; border:1px solid var(--line); border-radius:.6rem; }
-    table.mini { font-size:.78rem; } table.mini th { position:sticky; top:0; }
+    .btrack { height:.75rem; background:var(--line); border-radius:999px; overflow:hidden; display:block; } .bfill { display:block; height:100%; background:var(--primary); border-radius:999px; } .bfill.warn { background:var(--bad); }
+    .bval { text-align:right; font-weight:700; }
+    .lcharts { display:grid; grid-auto-flow:column; grid-auto-columns:1fr; gap:1rem; height:100%; } .lchart { min-width:0; display:flex; flex-direction:column; } .ltitle { font-weight:700; font-size:.9rem; margin-bottom:.2rem; }
+    .growth { width:100%; height:100%; min-height:0; color:var(--text); }
+    .donutwrap { display:flex; flex-direction:column; align-items:center; gap:.7rem; } .donut { width:100%; max-width:180px; color:var(--text); }
+    .dlegend { width:100%; display:flex; flex-direction:column; gap:.5rem; } .lrow { display:flex; flex-direction:column; gap:.2rem; font-size:.88rem; }
+    .ltop { display:flex; align-items:center; gap:.45rem; } .ltop i { width:.7rem; height:.7rem; border-radius:50%; display:inline-block; } .ltop .ln { flex:1; } .ltop .lv { font-weight:700; }
+    .minitable { overflow:auto; } .minitable .chip2 { font-size:.8rem; padding:.1rem .6rem; }
+    table.mini { font-size:.88rem; } table.mini th { position:sticky; top:0; } table.mini td { padding:.45rem .6rem; }
+    #dashBody > .minitable { border:1px solid var(--line); border-radius:.7rem; }
     table.mini tr.r-fail { background:rgba(220,38,38,.13); } table.mini tr.r-risk { background:rgba(245,158,11,.14); }
     .cfail { color:var(--bad); font-weight:700; }
     .chip2 { display:inline-block; padding:.03rem .45rem; border-radius:999px; font-size:.68rem; font-weight:700; background:var(--line); color:var(--text-2); margin-right:.25rem; }
@@ -90,6 +103,8 @@
     #rulesGrid { display:flex; flex-direction:column; gap:.3rem; } .rl { display:flex; justify-content:space-between; align-items:center; gap:.5rem; font-size:.76rem; } .rl input { width:5rem; }
     .rcard { max-width:720px; border:1px solid var(--border); border-radius:.7rem; padding:.9rem 1.1rem; background:var(--card); } .rcard h2 { margin:0 0 .2rem; }
     @media print { body * { visibility:hidden; } #cardPrint, #cardPrint * { visibility:visible; } #cardPrint { position:absolute; left:0; top:0; width:100%; border:0; color:#000; background:#fff; } .minitable { max-height:none !important; overflow:visible !important; } }
+    @media (max-width:1000px) { .kpis4 { grid-template-columns:repeat(2,1fr); } .drow.w21, .drow.e2 { grid-template-columns:1fr; } .dpanel.tall { height:auto; min-height:18rem; max-height:26rem; } }
+    @media (max-width:560px) { .kpis4 { grid-template-columns:1fr; } .kval { font-size:2.5rem; } }
     @media (max-width:860px) { .c-src, .c-sy { display:none; } .toolbar input[type=text] { width:7rem; } }
 </style>
 </head>
@@ -595,14 +610,14 @@ function table(headers, rows, cls) {
     rows.forEach(r => { const tr = el('tr', r.cls || ''); r.cells.forEach(c => { const td = el('td'); if (c && c.nodeType) td.appendChild(c); else td.textContent = c === null || c === undefined ? '—' : String(c); tr.appendChild(td); }); tb.appendChild(tr); });
     t.appendChild(tb); const w = el('div', 'minitable'); w.appendChild(t); return w;
 }
-function panel(title, node, note) { const p = el('div', 'dpanel'); p.appendChild(el('h3', '', title)); if (note) p.appendChild(el('p', 'note', note)); p.appendChild(node); return p; }
+function panel(title, node, note, cls) { const p = el('div', 'dpanel ' + (cls || '')); p.appendChild(el('h3', '', title)); if (note) p.appendChild(el('p', 'note', note)); const b = el('div', 'dpb'); b.appendChild(node); p.appendChild(b); return p; }
 
 // ---- per-class analysis ----
 function analyzeRecord(row) {
     const rec = row.rec, x = row.x, isSHS = rec.format === 'SHS';
     const m = k => { const i = x.metaHeaders.indexOf(k); return i < 0 ? '' : String(x.metaVals[i] || '').trim(); };
     const periods = isSHS ? ['TERM 1', 'TERM 2', 'TERM 3'] : ['PRELIMS', 'MIDTERM', 'PRE-FINALS', 'FINALS'];
-    const cls = { key: rec.classKey, path: row.path, format: isSHS ? 'SHS' : 'COLLEGE', section: m('Section'), subject: m('Subject'), teacher: m('Instructor'), campus: m(isSHS ? 'Campus' : 'Branch'), sy: x.sy, term: x.term, periods: periods, students: [] };
+    const cls = { key: rec.classKey, path: row.path, format: isSHS ? 'SHS' : 'COLLEGE', section: m('Section'), subject: m('Subject'), teacher: m('Instructor'), campus: m(isSHS ? 'Campus' : 'Branch').replace(/\s*-\s*/g, '-'), sy: x.sy, term: x.term, periods: periods, students: [] };
     x.students.forEach(s => {
         const v = s.vals;
         const per = periods.map(p => ({ p: p, v: num(v[p]), e: isSHS ? null : num(v[p + ' EQV']) }));
@@ -649,55 +664,97 @@ function outcomeOf(e) {
 const outcomeKind = o => /Retention/.test(o) ? 'bad' : /remediation|At risk/.test(o) ? 'warn' : /Honors|Dean/.test(o) ? 'ok' : '';
 const needsWatch = e => e.fails.length >= rules.riskFails || e.drops.length || e.flags.length;
 
-function bars(items, fmtv) {
+function bars(items, fmtv, lo) {
     const w = el('div', 'bars');
     items.forEach(it => {
         const r = el('div', 'brow'); const l = el('span', 'blabel', it.label); l.title = it.label; r.appendChild(l);
-        const tr = el('span', 'btrack'), fl = el('span', 'bfill' + (it.warn ? ' warn' : '')); fl.style.width = Math.max(0, Math.min(100, it.value === null ? 0 : it.value)) + '%'; tr.appendChild(fl); r.appendChild(tr);
+        const tr = el('span', 'btrack'), fl = el('span', 'bfill' + (it.warn ? ' warn' : '')); fl.style.width = Math.max(0, Math.min(100, it.value === null ? 0 : (lo ? (it.value - lo) / (100 - lo) * 100 : it.value))) + '%'; tr.appendChild(fl); r.appendChild(tr);
         r.appendChild(el('span', 'bval', it.value === null ? '—' : fmtv(it.value))); w.appendChild(r);
     });
     return w;
 }
-function growthChart(classes) {
-    const NS = 'http://www.w3.org/2000/svg', W = 320, H = 130, P = 22;
-    const svg = document.createElementNS ? document.createElementNS(NS, 'svg') : el('svg');
-    svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H); svg.setAttribute('class', 'growth');
-    const series = [['COLLEGE', 'Tertiary', '#6366f1', ['Prelims', 'Midterm', 'Pre-Finals', 'Finals']], ['SHS', 'SHS', '#f59e0b', ['Term 1', 'Term 2', 'Term 3']]];
-    const out = el('div'); let any = false; const legend = el('div', 'legend');
-    const mk = (n, a) => { const e = document.createElementNS ? document.createElementNS(NS, n) : el(n); Object.keys(a).forEach(k => e.setAttribute(k, a[k])); return e; };
-    [0, 25, 50, 75, 100].forEach(g => { const y = H - P - (H - 2 * P) * g / 100; svg.appendChild(mk('line', { x1: P, x2: W - 8, y1: y, y2: y, stroke: 'currentColor', 'stroke-opacity': '.15' })); const t = mk('text', { x: 2, y: y + 3, 'font-size': 8, fill: 'currentColor', 'fill-opacity': '.6' }); t.textContent = g; svg.appendChild(t); });
-    series.forEach(sr => {
-        const cs = classes.filter(c => c.format === sr[0]); if (!cs.length) return;
-        const pts = sr[3].map((_, i) => mean(cs.flatMap(c => c.students.map(s => s.per[i] && s.per[i].v)).filter(v => v !== null && v !== undefined)));
-        const n = sr[3].length, xs = i => P + (W - P - 8) * (n === 1 ? .5 : i / (n - 1)), ys = v => H - P - (H - 2 * P) * Math.max(0, Math.min(100, v)) / 100;
-        const valid = pts.map((v, i) => v === null ? null : [xs(i), ys(v), v]).filter(Boolean); if (!valid.length) return; any = true;
-        svg.appendChild(mk('polyline', { points: valid.map(p => p[0] + ',' + p[1]).join(' '), fill: 'none', stroke: sr[2], 'stroke-width': 2 }));
-        valid.forEach(p => { svg.appendChild(mk('circle', { cx: p[0], cy: p[1], r: 3, fill: sr[2] })); const t = mk('text', { x: p[0] - 8, y: p[1] - 6, 'font-size': 8, fill: 'currentColor' }); t.textContent = f1(p[2]); svg.appendChild(t); });
-        sr[3].forEach((lb, i) => { const t = mk('text', { x: xs(i) - 12, y: H - 6, 'font-size': 7.5, fill: 'currentColor', 'fill-opacity': '.7' }); t.textContent = lb; svg.appendChild(t); });
-        const lg = el('span', 'lg'); const dot = el('i'); dot.style.background = sr[2]; lg.appendChild(dot); lg.appendChild(document.createTextNode(sr[1])); legend.appendChild(lg);
-    });
-    if (!any) return el('p', 'note', 'No period grades yet.');
-    out.appendChild(svg); out.appendChild(legend); return out;
+function lineChart(title, labels, vals, color) {
+    const NS = 'http://www.w3.org/2000/svg', W = 460, H = 240, L = 36, R = 30, T = 20, B = 34;
+    const mkS = (n, a) => { const e = document.createElementNS ? document.createElementNS(NS, n) : el(n); Object.keys(a).forEach(k => e.setAttribute(k, a[k])); return e; };
+    const wrap = el('div', 'lchart'); wrap.appendChild(el('div', 'ltitle', title));
+    const nums = vals.filter(v => v !== null);
+    if (!nums.length) { wrap.appendChild(el('p', 'note', 'No grades yet.')); return wrap; }
+    let lo = Math.max(0, Math.floor((Math.min.apply(null, nums) - 5) / 5) * 5), hi = Math.min(100, Math.ceil((Math.max.apply(null, nums) + 5) / 5) * 5);
+    if (hi - lo < 10) hi = Math.min(100, lo + 10);
+    const svg = mkS('svg', { viewBox: '0 0 ' + W + ' ' + H, class: 'growth' });
+    const ys = v => T + (H - T - B) * (1 - (v - lo) / (hi - lo)), xs = i => L + (W - L - R) * (labels.length === 1 ? .5 : i / (labels.length - 1));
+    for (let g = 0; g <= 4; g++) { const v = lo + (hi - lo) * g / 4, y = ys(v); svg.appendChild(mkS('line', { x1: L, x2: W - R, y1: y, y2: y, stroke: 'currentColor', 'stroke-opacity': '.12' })); const t = mkS('text', { x: L - 6, y: y + 4, 'font-size': 11, 'text-anchor': 'end', fill: 'currentColor', 'fill-opacity': '.65' }); t.textContent = Math.round(v); svg.appendChild(t); }
+    const pts = vals.map((v, i) => v === null ? null : [xs(i), ys(v), v]).filter(Boolean);
+    svg.appendChild(mkS('polygon', { points: [[pts[0][0], H - B]].concat(pts.map(p => [p[0], p[1]])).concat([[pts[pts.length - 1][0], H - B]]).map(p => p.join(',')).join(' '), fill: color, 'fill-opacity': '.14' }));
+    svg.appendChild(mkS('polyline', { points: pts.map(p => p[0] + ',' + p[1]).join(' '), fill: 'none', stroke: color, 'stroke-width': 3, 'stroke-linejoin': 'round' }));
+    pts.forEach(p => { svg.appendChild(mkS('circle', { cx: p[0], cy: p[1], r: 4.5, fill: color })); const t = mkS('text', { x: p[0], y: p[1] - 10, 'font-size': 13, 'font-weight': 700, 'text-anchor': 'middle', fill: 'currentColor' }); t.textContent = f1(p[2]); svg.appendChild(t); });
+    labels.forEach((lb, i) => { const t = mkS('text', { x: xs(i), y: H - 10, 'font-size': 12, 'text-anchor': 'middle', fill: 'currentColor', 'fill-opacity': '.75' }); t.textContent = lb; svg.appendChild(t); });
+    wrap.appendChild(svg); return wrap;
 }
+function donut(parts, center, sub) {
+    const NS = 'http://www.w3.org/2000/svg', S = 190, c = S / 2, r = 72, circ = 2 * Math.PI * r, total = parts.reduce((a, p) => a + p.value, 0) || 1;
+    const mkS = (n, a) => { const e = document.createElementNS ? document.createElementNS(NS, n) : el(n); Object.keys(a).forEach(k => e.setAttribute(k, a[k])); return e; };
+    const wrap = el('div', 'donutwrap'), svg = mkS('svg', { viewBox: '0 0 ' + S + ' ' + S, class: 'donut' });
+    svg.appendChild(mkS('circle', { cx: c, cy: c, r: r, fill: 'none', stroke: 'currentColor', 'stroke-opacity': '.1', 'stroke-width': 24 }));
+    let off = 0;
+    parts = parts.filter(p => p.value > 0);
+    parts.forEach(p => { const len = circ * p.value / total; if (len > 0) svg.appendChild(mkS('circle', { cx: c, cy: c, r: r, fill: 'none', stroke: p.color, 'stroke-width': 24, 'stroke-dasharray': len + ' ' + (circ - len), 'stroke-dashoffset': -off, transform: 'rotate(-90 ' + c + ' ' + c + ')' })); off += len; });
+    const t1 = mkS('text', { x: c, y: c + 6, 'text-anchor': 'middle', 'font-size': 30, 'font-weight': 700, fill: 'currentColor' }); t1.textContent = center; svg.appendChild(t1);
+    const t2 = mkS('text', { x: c, y: c + 26, 'text-anchor': 'middle', 'font-size': 11, fill: 'currentColor', 'fill-opacity': '.65' }); t2.textContent = sub; svg.appendChild(t2);
+    wrap.appendChild(svg);
+    const lg = el('div', 'dlegend');
+    parts.forEach(p => {
+        const row = el('div', 'lrow'), top = el('div', 'ltop'); const dot = el('i'); dot.style.background = p.color; top.appendChild(dot); top.appendChild(el('span', 'ln', p.label)); top.appendChild(el('b', 'lv', p.value.toLocaleString() + ' · ' + Math.round(p.value / total * 100) + '%')); row.appendChild(top);
+        const tr = el('span', 'btrack'), fl = el('span', 'bfill'); fl.style.width = (p.value / total * 100) + '%'; fl.style.background = p.color; tr.appendChild(fl); row.appendChild(tr); lg.appendChild(row);
+    });
+    wrap.appendChild(lg); return wrap;
+}
+function kpiCard(color, label, value, sub, icon) {
+    const c = el('div', 'kcard ' + color); c.appendChild(el('span', 'klabel', label)); c.appendChild(el('b', 'kval', value)); c.appendChild(el('span', 'ksub', sub)); c.appendChild(el('span', 'kicon', icon)); return c;
+}
+const normName = s => String(s || '').toLowerCase().replace(/[.,]/g, ' ').split(/\s+/).filter(Boolean).sort().join(' ');   // "Francisco, Leslie" == "Leslie Francisco"
+function groupClasses(classes, keyf, labelf) {
+    const m = new Map();
+    classes.forEach(c => { const k = keyf(c) || '—'; if (!m.has(k)) m.set(k, { names: new Map(), classes: [] }); const g = m.get(k), n = labelf(c) || '—'; g.names.set(n, (g.names.get(n) || 0) + 1); g.classes.push(c); });
+    return Array.from(m.values()).map(g => ({ label: Array.from(g.names.entries()).sort((a, b) => b[1] - a[1])[0][0], classes: g.classes.length, s: stats([].concat.apply([], g.classes.map(c => c.students))) }));
+}
+const rateChip = v => chip(pct(v), v === null ? '' : v >= .85 ? 'ok' : v < .75 ? 'bad' : 'warn');
 
 // ---- views ----
 function viewOverview(body, classes) {
-    const idx = studentIndex(classes), all = [].concat.apply([], classes.map(c => c.students)), st = stats(all);
-    const kp = el('div', 'kpis');
-    [['Classes', classes.length], ['Students', idx.length], ['Average grade', f1(st.avg)], ['Pass rate', pct(st.pass)], ['On watchlist', idx.filter(needsWatch).length]].forEach(k => { const c = el('div', 'kpi'); c.appendChild(el('b', '', String(k[1]))); c.appendChild(el('span', '', k[0])); kp.appendChild(c); });
-    body.appendChild(kp);
-    const grid = el('div', 'dgrid'); body.appendChild(grid);
+    const idx = studentIndex(classes), all = [].concat.apply([], classes.map(c => c.students)), st = stats(all), watch = idx.filter(needsWatch).length;
+    const k = el('div', 'kpis4');
+    k.appendChild(kpiCard('blue', 'Students', idx.length.toLocaleString(), 'across ' + classes.length + ' classes', '🎓'));
+    k.appendChild(kpiCard('teal', 'Average grade', f1(st.avg), 'all periods graded so far', '📊'));
+    k.appendChild(kpiCard('green', 'Pass rate', pct(st.pass), st.failing.toLocaleString() + ' failing grades', '✅'));
+    k.appendChild(kpiCard('orange', 'On watchlist', watch.toLocaleString(), 'failing ' + rules.riskFails + '+, sharp drop or flagged', '⚠️'));
+    body.appendChild(k);
+
+    // row 2: growth (wide) + pass/fail donut
+    const r2 = el('div', 'drow w21'); body.appendChild(r2);
+    const gwrap = el('div', 'lcharts');
+    [['COLLEGE', 'Tertiary', '#6366f1', ['Prelims', 'Midterm', 'Pre-Finals', 'Finals']], ['SHS', 'Senior High', '#f59e0b', ['Term 1', 'Term 2', 'Term 3']]].forEach(sr => {
+        const cs = classes.filter(c => c.format === sr[0]); if (!cs.length) return;
+        gwrap.appendChild(lineChart(sr[1], sr[3], sr[3].map((_, i) => mean(cs.flatMap(c => c.students.map(s => s.per[i] && s.per[i].v)).filter(v => v !== null && v !== undefined))), sr[2]));
+    });
+    r2.appendChild(panel('Grade growth by period', gwrap, 'Average grade per period, all students in scope', 'tall'));
+    const pass = all.filter(s => s.passed === true).length, fail = all.filter(s => s.passed === false).length, prog = all.length - pass - fail;
+    r2.appendChild(panel('Pass vs. fail', donut([{ label: 'Passing', value: pass, color: '#22c55e' }, { label: 'Failing', value: fail, color: '#ef4444' }, { label: 'In progress', value: prog, color: '#94a3b8' }], pct(st.pass), 'pass rate'), 'Every student-subject grade in scope', 'tall'));
+
+    // row 3: weakest sections / subjects
+    const r3 = el('div', 'drow e2'); body.appendChild(r3);
     const sec = classes.map(c => ({ c: c, s: stats(c.students) })).sort((a, b) => (a.s.pass === null) - (b.s.pass === null) || a.s.pass - b.s.pass);
-    grid.appendChild(panel('Pass rate by section', bars(sec.map(x => ({ label: (x.c.section || x.c.key) + (x.c.subject ? ' · ' + x.c.subject : ''), value: x.s.pass === null ? null : x.s.pass * 100, warn: x.s.pass !== null && x.s.pass < .75 })), v => Math.round(v) + '%'), 'Lowest first'));
-    const bySubj = new Map(); classes.forEach(c => { const k = c.subject || c.key; (bySubj.get(k) || bySubj.set(k, []).get(k)).push.apply(bySubj.get(k), c.students); });
-    const subj = Array.from(bySubj.entries()).map(([k, s]) => ({ k: k, s: stats(s) })).sort((a, b) => (a.s.avg === null) - (b.s.avg === null) || a.s.avg - b.s.avg);
-    grid.appendChild(panel('Average grade by subject', bars(subj.map(x => ({ label: x.k, value: x.s.avg, warn: x.s.avg !== null && x.s.avg < 75 })), v => f1(v)), 'Lowest first, to spot difficult subjects'));
-    grid.appendChild(panel('Grade growth by period', growthChart(classes), 'Average grade per period, all students in scope'));
-    const group = (keyf) => { const m = new Map(); classes.forEach(c => { const k = keyf(c) || '—'; if (!m.has(k)) m.set(k, []); m.get(k).push(c); }); return Array.from(m.entries()).map(([k, cs]) => { const s = stats([].concat.apply([], cs.map(c => c.students))); return { k: k, classes: cs.length, s: s }; }); };
-    const camp = group(c => c.campus).sort((a, b) => (b.s.pass || 0) - (a.s.pass || 0));
-    grid.appendChild(panel('Campus scorecard', table(['#', 'Campus', 'Classes', 'Students', 'Avg', 'Pass rate'], camp.map((r, i) => ({ cells: [i + 1, r.k, r.classes, r.s.n, f1(r.s.avg), pct(r.s.pass)] }))), 'Ranked by pass rate. On-time submission, attendance and standardized-exam columns need extra data (later phases).'));
-    const teach = group(c => c.teacher).sort((a, b) => (a.s.pass === null) - (b.s.pass === null) || a.s.pass - b.s.pass);
-    grid.appendChild(panel('Teacher load vs results', table(['Teacher', 'Classes', 'Students', 'Avg', 'Pass rate'], teach.map(r => ({ cls: r.s.pass !== null && r.s.pass < .75 ? 'r-risk' : '', cells: [r.k, r.classes, r.s.n, f1(r.s.avg), pct(r.s.pass)] }))), 'Class size and workload next to pass rate'));
+    r3.appendChild(panel('Pass rate by section', bars(sec.map(x => ({ label: (x.c.section || x.c.key) + (x.c.subject ? ' · ' + x.c.subject : ''), value: x.s.pass === null ? null : x.s.pass * 100, warn: x.s.pass !== null && x.s.pass < .75 })), v => Math.round(v) + '%'), 'Lowest first', 'tall'));
+    const bySubj = new Map(); classes.forEach(c => { const key = c.subject || c.key; if (!bySubj.has(key)) bySubj.set(key, []); bySubj.get(key).push.apply(bySubj.get(key), c.students); });
+    const subj = Array.from(bySubj.entries()).map(([key, s]) => ({ k: key, s: stats(s) })).sort((a, b) => (a.s.avg === null) - (b.s.avg === null) || a.s.avg - b.s.avg);
+    r3.appendChild(panel('Average grade by subject', bars(subj.map(x => ({ label: x.k, value: x.s.avg, warn: x.s.avg !== null && x.s.avg < 75 })), v => f1(v), 50), 'Lowest first, to spot difficult subjects (bars start at 50)', 'tall'));
+
+    // row 4: campus scorecard / teacher load
+    const r4 = el('div', 'drow e2'); body.appendChild(r4);
+    const camp = groupClasses(classes, c => c.campus.toLowerCase(), c => c.campus).sort((a, b) => (b.s.pass || 0) - (a.s.pass || 0));
+    r4.appendChild(panel('Campus scorecard', table(['#', 'Campus', 'Classes', 'Students', 'Avg', 'Pass rate'], camp.map((r, i) => ({ cells: [i + 1, r.label, r.classes, r.s.n.toLocaleString(), f1(r.s.avg), rateChip(r.s.pass)] }))), 'Ranked by pass rate. On-time submission and attendance columns arrive in a later phase.', 'tall'));
+    const teach = groupClasses(classes, c => normName(c.teacher), c => c.teacher).sort((a, b) => (a.s.pass === null) - (b.s.pass === null) || a.s.pass - b.s.pass);
+    r4.appendChild(panel('Teacher load vs results', table(['Teacher', 'Classes', 'Students', 'Avg', 'Pass rate'], teach.map(r => ({ cells: [r.label, r.classes, r.s.n.toLocaleString(), f1(r.s.avg), rateChip(r.s.pass)] }))), 'Class size and workload next to pass rate (lowest pass rate first)', 'tall'));
 }
 function viewClasses(body, classes) {
     if (!dashClass || !classes.some(c => c.path === dashClass)) dashClass = classes[0].path;
