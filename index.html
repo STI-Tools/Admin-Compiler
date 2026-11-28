@@ -70,14 +70,14 @@
     <header class="bar">
         <div class="brand">📚 <span>Classroom Compiler</span><span class="chip hidden" id="countChip"></span></div>
         <span class="grow"></span>
-        <button class="icon hidden" id="refreshBtn" title="Refresh from vault">🔄</button>
+        <button class="icon hidden" id="refreshBtn" title="Check for updates and apply">🔄</button>
         <button class="icon hidden" id="signOutBtn" title="Sign out">🔒</button>
         <button class="icon" id="themeBtn" title="Switch theme">🌙</button>
     </header>
 
     <div class="notice hidden" id="notice">
-        <span>📥 <b id="noticeText"></b> Refresh from the vault now?</span>
-        <button class="btn sm primary" id="noticeRefresh">Refresh</button>
+        <span>📥 <b id="noticeText"></b></span>
+        <button class="btn sm primary" id="noticeRefresh">Apply</button>
         <button class="btn sm" id="noticeDismiss">Later</button>
     </div>
 
@@ -258,7 +258,7 @@ let adminToken = null;     // memory only: never written to sessionStorage/local
 let lastActivity = Date.now();
 let fmt = '';              // '', 'COLLEGE', 'SHS'
 let known = new Map();     // path -> sha from the last vault listing
-let noticeSig = '', pollTimer = null;
+let pending = null, lastSig = '', loading = false, pollTimer = null;
 const BASE_TITLE = document.title;
 
 function setStatus(id, msg, cls) { const e = $(id); e.textContent = msg; e.className = (e.className.includes('note') ? 'status note' : 'status') + (cls ? ' ' + cls : ''); }
@@ -305,82 +305,129 @@ $('loginForm').addEventListener('submit', async e => {
         lastActivity = Date.now();
         setSignedIn(true); $('patToken').value = ''; setStatus('authStatus', '');
         startPolling();
-        await fetchRecords();
+        await initialLoad();
     } catch (err) {
         adminToken = null; setStatus('authStatus', 'Sign-in failed: ' + err.message, 'bad');
     } finally { $('signInBtn').disabled = false; }
 });
 function signOut(msg) {
-    adminToken = null; records = []; known = new Map(); noticeSig = ''; stopPolling(); hideNotice();
+    adminToken = null; records = []; known = new Map(); pending = null; lastSig = ''; stopPolling(); hideNotice();
     renderTable(); setSignedIn(false);                         // student data is dropped from memory too
     $('patToken').value = ''; $('warnDetails').classList.add('hidden'); setStatus('compileStatus', ''); setStatus('fetchStatus', '');
     setStatus('authStatus', msg || 'Signed out.');
 }
 $('signOutBtn').onclick = () => signOut();
-$('refreshBtn').onclick = () => fetchRecords();
+$('refreshBtn').onclick = () => checkForUpdates({ apply: true, manual: true });
 
-// ---- fetch records ----
+// ---- loading: one compiled snapshot first, then a background check for newer records ----
+const SNAPSHOT_PATH = 'compiled/snapshot.json';
 async function listVault() {
     const list = await (await gh(FOLDER_API())).json();
     if (!Array.isArray(list)) throw new Error('"' + CONFIG.FOLDER + '" is not a folder.');
     return list.filter(f => f.type === 'file' && /\.json$/i.test(f.name));
 }
-async function fetchRecords() {
-    if (!adminToken) return;
-    const keep = new Set(records.filter(r => r.selected).map(r => r.path));
-    $('refreshBtn').disabled = true; hideNotice();
+async function getSnapshot() {
     try {
-        setStatus('fetchStatus', 'Listing vault…');
-        const files = await listVault();
-        known = new Map(files.map(f => [f.path, f.sha]));
-        records = [];
-        if (!files.length) { buildFilters(); renderTable(); setStatus('fetchStatus', 'No records in the vault yet. Upload an Excel class record in the toolkit first.', 'bad'); return; }
-        const errors = []; let done = 0, next = 0;
-        async function worker() {
-            while (next < files.length) {
-                const f = files[next++];
-                try {
-                    // raw media type: works for files of any size (JSON-with-base64 is limited to 1 MB)
-                    const rec = JSON.parse(await (await gh(REPO_API + '/contents/' + encPath(f.path) + '?ref=' + enc(CONFIG.BRANCH), 'application/vnd.github.raw+json')).text());
-                    if (!rec || rec.schemaVersion !== 1 || !rec.classKey) throw new Error('not a schemaVersion 1 record');
-                    records.push({ path: f.path, rec: rec, x: extractRecord(rec), selected: keep.has(f.path) });
-                } catch (e) { errors.push(f.name + ': ' + e.message); }
-                done++; setStatus('fetchStatus', 'Fetched ' + done + ' / ' + files.length + ' …');
-            }
+        const snap = JSON.parse(await (await gh(REPO_API + '/contents/' + encPath(SNAPSHOT_PATH) + '?ref=' + enc(CONFIG.BRANCH), 'application/vnd.github.raw+json')).text());
+        return (snap && snap.schemaVersion === 1 && Array.isArray(snap.records) && snap.sources) ? snap : null;
+    } catch (e) { if (e.status === 404) return null; throw e; }
+}
+const toRow = (rec, path, selected) => ({ path: path, rec: rec, x: extractRecord(rec), selected: !!selected });
+const sortRows = () => records.sort((a, b) => (b.x.sy + a.rec.format + a.rec.classKey).localeCompare(a.x.sy + b.rec.format + b.rec.classKey));
+function redraw() { sortRows(); buildFilters(); applyFilterSelection(); renderTable(); }
+
+// Downloads individual record files (4 at a time). Used for the no-snapshot fallback and for records newer than the snapshot.
+async function fetchRecordFiles(files, label) {
+    const rows = [], errors = []; let done = 0, next = 0;
+    async function worker() {
+        while (next < files.length) {
+            const f = files[next++];
+            try {
+                // raw media type: works for files of any size (JSON-with-base64 is limited to 1 MB)
+                const rec = JSON.parse(await (await gh(REPO_API + '/contents/' + encPath(f.path) + '?ref=' + enc(CONFIG.BRANCH), 'application/vnd.github.raw+json')).text());
+                if (!rec || rec.schemaVersion !== 1 || !rec.classKey) throw new Error('not a schemaVersion 1 record');
+                rows.push({ path: f.path, rec: rec });
+            } catch (e) { if (e.status === 401) throw e; errors.push({ path: f.path, msg: f.name + ': ' + e.message }); }
+            done++; if (label) setStatus('fetchStatus', label + ' ' + done + ' / ' + files.length + ' …');
         }
-        await Promise.all([worker(), worker(), worker(), worker()]);
-        if (!adminToken) return;                                   // signed out mid-fetch
-        records.sort((a, b) => (b.x.sy + a.rec.format + a.rec.classKey).localeCompare(a.x.sy + b.rec.format + b.rec.classKey));
-        buildFilters(); applyFilterSelection(); renderTable();
-        setStatus('fetchStatus', errors.length ? errors.length + ' failed: ' + errors.slice(0, 2).join(' | ') : 'Up to date · ' + new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }), errors.length ? 'bad' : 'good');
-    } catch (e) {
-        if (e.status === 401) signOut('Token rejected. Sign in again.');
-        else setStatus('fetchStatus', 'Fetch failed: ' + e.message, 'bad');
-    } finally { $('refreshBtn').disabled = false; }
+    }
+    await Promise.all([worker(), worker(), worker(), worker()]);
+    return { rows: rows, errors: errors };
 }
 
-// ---- new-upload notification (polls the folder listing; one cheap request) ----
-function startPolling() { stopPolling(); pollTimer = setInterval(pollVault, CONFIG.POLL_MS); }
-function stopPolling() { if (pollTimer) clearInterval(pollTimer); pollTimer = null; }
-function prettyName(f) { return f.name.replace(/__(COLLEGE|SHS)\.json$/i, '').replace(/-/g, ' '); }
-async function pollVault() {
-    if (!adminToken || document.hidden || $('refreshBtn').disabled) return;   // skip while a refresh is running
+async function initialLoad() {
+    if (!adminToken) return;
+    loading = true; $('refreshBtn').disabled = true; hideNotice();
+    try {
+        setStatus('fetchStatus', 'Loading compiled data…');
+        const snap = await getSnapshot();
+        if (!adminToken) return;
+        if (snap) {
+            records = snap.records.map(r => toRow(r, r.path, false));
+            known = new Map(Object.entries(snap.sources));
+            redraw();
+            setStatus('fetchStatus', '⚡ ' + records.length + ' records from compiled data · checking for updates…');
+            loading = false;
+            await checkForUpdates({ apply: false, fromLoad: true });          // background: nothing blocks the table
+        } else {
+            // no snapshot yet (Action not set up / first run): fall back to loading every record file
+            const files = await listVault();
+            known = new Map(files.map(f => [f.path, f.sha]));
+            records = [];
+            const res = await fetchRecordFiles(files, 'No compiled data yet, loading records');
+            if (!adminToken) return;
+            records = res.rows.map(r => toRow(r.rec, r.path, false)); redraw();
+            setStatus('fetchStatus', res.errors.length ? res.errors.length + ' failed: ' + res.errors[0].msg : (files.length ? 'Loaded ' + records.length + ' records one by one (compiled data not built yet)' : 'No records in the vault yet. Upload an Excel class record in the toolkit first.'), res.errors.length || !files.length ? 'bad' : '');
+        }
+    } catch (e) {
+        if (e.status === 401) signOut('Token rejected. Sign in again.');
+        else setStatus('fetchStatus', 'Load failed: ' + e.message, 'bad');
+    } finally { loading = false; if (adminToken) $('refreshBtn').disabled = false; }
+}
+
+// Compares the live vault folder (1 request) with what is loaded. Newer/changed records are downloaded in the background
+// and held as a pending update; the user is notified and applies it with one tap (or immediately on manual refresh).
+async function checkForUpdates(opt) {
+    opt = opt || {};
+    if (!adminToken || (loading && !opt.fromLoad) || (document.hidden && !opt.manual)) return;
     try {
         const files = await listVault();
+        const cur = new Map(files.map(f => [f.path, f.sha]));
         const added = files.filter(f => !known.has(f.path)), changed = files.filter(f => known.has(f.path) && known.get(f.path) !== f.sha);
-        if (!added.length && !changed.length) return;
-        const sig = added.concat(changed).map(f => f.path + f.sha).sort().join('|');
-        if (sig === noticeSig) return;                              // already dismissed
-        noticeSig = sig;
-        const n = added.length + changed.length;
-        $('noticeText').textContent = n === 1 ? (added.length ? 'A new class record was uploaded: ' : 'A class record was updated: ') + prettyName((added[0] || changed[0])) + '.' : n + ' class records were uploaded or updated.';
-        $('notice').classList.remove('hidden'); document.title = '(' + n + ') ' + BASE_TITLE;
-    } catch (e) { if (e.status === 401) signOut('Token rejected. Sign in again.'); }
+        const removed = Array.from(known.keys()).filter(p => !cur.has(p));
+        const stamp = new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+        if (!added.length && !changed.length && !removed.length) { pending = null; lastSig = ''; hideNotice(); setStatus('fetchStatus', '⚡ ' + records.length + ' records · up to date · checked ' + stamp, 'good'); return; }
+        const sig = added.concat(changed).map(f => f.path + f.sha).concat(removed).sort().join('|');
+        if (sig === lastSig) { if (opt.apply && pending) applyPending(); return; }   // already fetched / already dismissed
+        lastSig = sig; setStatus('fetchStatus', 'Newer records found, downloading…');
+        const res = await fetchRecordFiles(added.concat(changed), 'Downloading updates');
+        if (!adminToken) return;
+        pending = { rows: res.rows, removed: removed, cur: cur, failed: new Set(res.errors.map(e => e.path)), nNew: added.length, nUpd: changed.length, nGone: removed.length, errors: res.errors };
+        if (opt.apply) { applyPending(); return; }
+        const parts = [pending.nNew && pending.nNew + ' new', pending.nUpd && pending.nUpd + ' updated', pending.nGone && pending.nGone + ' removed'].filter(Boolean);
+        $('noticeText').textContent = 'Updated data set available: ' + parts.join(', ') + '.';
+        $('notice').classList.remove('hidden'); document.title = '(' + (pending.nNew + pending.nUpd + pending.nGone) + ') ' + BASE_TITLE;
+        setStatus('fetchStatus', '⚡ ' + records.length + ' records · ' + parts.join(', ') + ' waiting to apply');
+    } catch (e) { if (e.status === 401) signOut('Token rejected. Sign in again.'); else if (opt.manual) setStatus('fetchStatus', 'Check failed: ' + e.message, 'bad'); }
 }
+function applyPending() {
+    if (!pending) return;
+    const p = pending; pending = null;
+    const byPath = new Map(records.map(r => [r.path, r]));
+    p.removed.forEach(path => byPath.delete(path));
+    p.rows.forEach(r => { const old = byPath.get(r.path); byPath.set(r.path, toRow(r.rec, r.path, old && old.selected)); });
+    records = Array.from(byPath.values());
+    const nk = new Map(p.cur); p.failed.forEach(path => { if (known.has(path)) nk.set(path, known.get(path)); else nk.delete(path); });
+    known = nk;
+    redraw(); hideNotice();
+    setStatus('fetchStatus', p.errors.length ? p.errors.length + ' failed: ' + p.errors[0].msg : '⚡ Data updated · ' + records.length + ' records', p.errors.length ? 'bad' : 'good');
+}
+function startPolling() { stopPolling(); pollTimer = setInterval(() => checkForUpdates({ apply: false }), CONFIG.POLL_MS); }
+function stopPolling() { if (pollTimer) clearInterval(pollTimer); pollTimer = null; }
 function hideNotice() { $('notice').classList.add('hidden'); document.title = BASE_TITLE; }
-$('noticeRefresh').onclick = () => fetchRecords();
+$('noticeRefresh').onclick = () => applyPending();
 $('noticeDismiss').onclick = () => hideNotice();
-document.addEventListener('visibilitychange', () => { if (!document.hidden) pollVault(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) checkForUpdates({ apply: false }); });
 
 // ---- filters ----
 const TERM_ORDER = ['1st Semester', '2nd Semester', 'Summer', 'Term 1', 'Term 2', 'Term 3'];
