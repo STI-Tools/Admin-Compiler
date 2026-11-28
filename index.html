@@ -14,16 +14,19 @@
 </script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <style>
-    :root { --primary:#4f46e5; --primary-h:#4338ca; --bg:#f1f5f9; --card:#ffffff; --text:#1e293b; --text-2:#334155; --muted:#64748b; --border:#cbd5e1; --line:#e2e8f0; --surface:#f8fafc; --input:#ffffff; --soft:#eef2ff; --ok:#16a34a; --bad:#dc2626; --warn-bg:#fffbeb; --warn-bd:#fcd34d; }
-    [data-theme="dark"] { --primary:#6366f1; --primary-h:#818cf8; --bg:#0b1020; --card:#121a2e; --text:#e5e7eb; --text-2:#cbd5e1; --muted:#94a3b8; --border:#2f3b52; --line:#243049; --surface:#0f172a; --input:#0b1220; --soft:#1e1b4b; --ok:#4ade80; --bad:#f87171; --warn-bg:#2a2208; --warn-bd:#7a5c0a; }
+    :root { --primary:#047eaf; --primary-h:#036b94; --link:#28a0de; --accent:#45cef2; --navy:#132a3f; --bg:#f3f5f9; --card:#ffffff; --text:#0f0f0f; --text-2:#2a2a2a; --muted:#6b7280; --border:#dde2ea; --line:#e8ecf2; --surface:#ffffff; --input:#ffffff; --soft:#e6f3f9; --ok:#15803d; --bad:#dc2626; --warn-bg:#fff8e1; --warn-bd:#f2d27a; --sb:rgba(100,116,139,.4); --sb-h:rgba(100,116,139,.7); }
+    [data-theme="dark"] { --primary:#047eaf; --primary-h:#0a93c9; --link:#2cbaec; --accent:#45cef2; --navy:#132a3f; --bg:#14151b; --card:#22232e; --text:#e4e6f0; --text-2:#c9ccd9; --muted:#81828b; --border:#343546; --line:#2c2d3a; --surface:#22232e; --input:#1b1c25; --soft:#16384a; --ok:#4ade80; --bad:#f87171; --warn-bg:#2d2610; --warn-bd:#6b5410; --sb:rgba(129,130,139,.45); --sb-h:rgba(160,162,175,.75); }
+    * { scrollbar-width:thin; scrollbar-color:var(--sb) transparent; }
+    *::-webkit-scrollbar { width:9px; height:9px; } *::-webkit-scrollbar-track, *::-webkit-scrollbar-corner { background:transparent; }
+    *::-webkit-scrollbar-thumb { background:var(--sb); border-radius:999px; border:2px solid transparent; background-clip:content-box; } *::-webkit-scrollbar-thumb:hover { background:var(--sb-h); background-clip:content-box; border:2px solid transparent; }
     * { box-sizing:border-box; }
-    html, body { height:100%; }
+    html, body { height:100%; overflow:hidden; }
     body { margin:0; font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif; background:var(--bg); color:var(--text); font-size:14px; }
-    .app { height:100dvh; display:flex; flex-direction:column; max-width:1500px; margin:0 auto; padding:.6rem .8rem; gap:.5rem; }
+    .app { height:100dvh; display:flex; flex-direction:column; max-width:1680px; margin:0 auto; padding:.6rem .8rem; gap:.5rem; }
     .hidden { display:none !important; }
     .bar { display:flex; align-items:center; gap:.6rem; }
     .brand { font-weight:700; font-size:1rem; display:flex; align-items:center; gap:.5rem; }
-    .chip { font-size:.7rem; font-weight:600; padding:.1rem .5rem; border-radius:999px; background:var(--soft); color:var(--primary); }
+    .chip { font-size:.7rem; font-weight:600; padding:.1rem .5rem; border-radius:999px; background:var(--soft); color:var(--link); }
     .grow { flex:1; }
     .btn, .icon, select, input[type=text], input[type=password] { font:inherit; }
     .btn { border:1px solid var(--border); background:var(--card); color:var(--text); padding:.4rem .75rem; border-radius:.55rem; font-weight:600; font-size:.82rem; cursor:pointer; white-space:nowrap; }
@@ -41,14 +44,14 @@
     .login .f { display:flex; flex-direction:column; gap:.2rem; } .login label { font-size:.72rem; font-weight:600; color:var(--muted); }
     .login input { width:100%; }
     .note { font-size:.74rem; color:var(--muted); margin:0; }
-    .work { flex:1; min-height:0; display:flex; flex-direction:column; gap:.5rem; background:var(--card); border:1px solid var(--border); border-radius:.9rem; padding:.6rem; }
+    .work { flex:1; min-height:0; display:flex; flex-direction:column; gap:.5rem; }
     .toolbar { display:flex; flex-wrap:wrap; gap:.4rem; align-items:center; }
     .toolbar select { max-width:11.5rem; } .toolbar input[type=text] { width:9.5rem; }
     .seg { display:inline-flex; border:1px solid var(--border); border-radius:.55rem; overflow:hidden; }
     .seg button { border:0; background:var(--card); color:var(--text-2); padding:.3rem .65rem; font-size:.78rem; font-weight:600; cursor:pointer; }
     .seg button + button { border-left:1px solid var(--border); }
     .seg button.on { background:var(--primary); color:#fff; }
-    .tablewrap { flex:1; min-height:0; overflow:auto; border:1px solid var(--line); border-radius:.6rem; background:var(--surface); }
+    .tablewrap { flex:1; min-height:0; overflow:auto; border:1px solid var(--line); border-radius:.9rem; background:var(--card); }
     table { border-collapse:collapse; width:100%; font-size:.8rem; }
     th, td { padding:.32rem .5rem; border-bottom:1px solid var(--line); text-align:left; vertical-align:middle; }
     th { position:sticky; top:0; background:var(--soft); color:var(--text-2); font-size:.72rem; text-transform:uppercase; letter-spacing:.03em; z-index:1; white-space:nowrap; }
@@ -63,36 +66,38 @@
     .status.bad { color:var(--bad); } .status.good { color:var(--ok); }
     details.warn { font-size:.76rem; color:var(--bad); } details.warn summary { cursor:pointer; } details.warn div { max-height:5rem; overflow:auto; padding:.2rem 0 0 .8rem; }
 
-    .pane { flex:1; min-height:0; display:flex; flex-direction:column; gap:.5rem; }
-    #dashBody { flex:1; min-height:0; overflow:auto; padding-right:.2rem; }
-    .row2 { display:flex; gap:.6rem; align-items:center; flex-wrap:wrap; margin-bottom:.5rem; }
-    .kpis { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:.7rem; margin-bottom:.8rem; }
-    .kpi { border:1px solid var(--line); background:var(--surface); border-radius:.8rem; padding:.7rem .9rem; display:flex; flex-direction:column; }
-    .kpi b { font-size:2rem; line-height:1.1; } .kpi span { font-size:.8rem; color:var(--muted); }
-    .kpis4 { display:grid; grid-template-columns:repeat(4,1fr); gap:.8rem; margin-bottom:.8rem; }
-    .kcard { position:relative; overflow:hidden; border-radius:.95rem; padding:1rem 1.25rem; min-height:8.6rem; display:flex; flex-direction:column; justify-content:center; gap:.15rem; color:#fff; box-shadow:0 6px 16px rgb(0 0 0/.18); }
-    .kcard.blue { background:linear-gradient(135deg,#4f7cff,#3552d6); } .kcard.teal { background:linear-gradient(135deg,#14b8d4,#0b86a3); }
-    .kcard.green { background:linear-gradient(135deg,#34b883,#1d8a5f); } .kcard.orange { background:linear-gradient(135deg,#f5a524,#d9780a); }
-    .klabel { font-size:1rem; font-weight:600; opacity:.92; position:relative; } .kval { font-size:3rem; line-height:1.05; font-weight:800; position:relative; } .ksub { font-size:.82rem; opacity:.88; position:relative; }
-    .kicon { position:absolute; right:1rem; top:50%; transform:translateY(-50%); font-size:3.4rem; opacity:.22; }
-    .drow { display:grid; gap:.8rem; margin-bottom:.8rem; align-items:stretch; }
-    .drow.w21 { grid-template-columns:2fr 1fr; } .drow.e2 { grid-template-columns:1fr 1fr; }
-    .dpanel { border:1px solid var(--line); background:var(--surface); border-radius:.95rem; padding:.9rem 1.1rem; min-width:0; display:flex; flex-direction:column; }
-    .dpanel.tall { height:23rem; } .dpanel h3 { margin:0 0 .15rem; font-size:1.1rem; } .dpanel .note { margin:0 0 .55rem; font-size:.8rem; }
+    .pane { flex:1; min-height:0; display:flex; flex-direction:column; gap:.55rem; }
+    #dashBody { flex:1; min-height:0; overflow-x:hidden; overflow-y:auto; }
+    #dashBody.flexcol { display:flex; flex-direction:column; gap:.6rem; overflow:hidden; }
+    #dashBody.flexcol > .minitable.grow { flex:1; min-height:0; overflow:auto; background:var(--card); border:1px solid var(--line); border-radius:.9rem; }
+    #dashBody.fit { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); grid-template-rows:auto repeat(2,minmax(14.5rem,1fr)); gap:.7rem; }
+    #dashBody.fit .kpis4 { grid-column:1 / -1; margin:0; }
+    .row2 { display:flex; gap:.6rem; align-items:center; flex-wrap:wrap; }
+    .kpis { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:.7rem; }
+    .kpi { border:1px solid var(--line); background:var(--card); border-radius:.8rem; padding:.6rem .9rem; display:flex; flex-direction:column; }
+    .kpi b { font-size:1.9rem; line-height:1.1; } .kpi span { font-size:.8rem; color:var(--muted); }
+    .kpis4 { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:.7rem; }
+    .kcard { position:relative; overflow:hidden; border-radius:.9rem; padding:.8rem 1.1rem; min-height:6.6rem; display:flex; flex-direction:column; justify-content:center; gap:.1rem; color:#fff; }
+    .kcard.blue { background:linear-gradient(135deg,#0a8fc4,#036690); } .kcard.navy { background:linear-gradient(135deg,#1d4466,#132a3f); }
+    .kcard.green { background:linear-gradient(135deg,#27ae7a,#17805a); } .kcard.yellow { background:linear-gradient(135deg,#ffd51a,#f2b100); color:#14151b; }
+    .klabel { font-size:.95rem; font-weight:600; opacity:.92; position:relative; } .kval { font-size:2.7rem; line-height:1.05; font-weight:800; position:relative; } .ksub { font-size:.8rem; opacity:.88; position:relative; }
+    .kicon { position:absolute; right:.9rem; top:50%; transform:translateY(-50%); font-size:2.9rem; opacity:.22; }
+    .dpanel { background:var(--card); border:1px solid var(--line); border-radius:.9rem; padding:.7rem .95rem; min-width:0; min-height:0; display:flex; flex-direction:column; overflow:hidden; box-shadow:0 1px 2px rgba(0,0,0,.05); }
+    .dpanel h3 { margin:0 0 .1rem; font-size:1.05rem; } .dpanel .note { margin:0 0 .4rem; font-size:.74rem; }
     .dpb { flex:1; min-height:0; overflow:auto; }
-    .bars { display:flex; flex-direction:column; gap:.5rem; }
-    .brow { display:grid; grid-template-columns:minmax(130px,44%) 1fr 3.6rem; gap:.6rem; align-items:center; font-size:.88rem; }
+    .dpb .minitable { overflow:visible; }
+    .bars { display:flex; flex-direction:column; gap:.5rem; padding-right:.3rem; }
+    .brow { display:grid; grid-template-columns:minmax(110px,46%) 1fr 3.3rem; gap:.55rem; align-items:center; font-size:.86rem; }
     .blabel { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-    .btrack { height:.75rem; background:var(--line); border-radius:999px; overflow:hidden; display:block; } .bfill { display:block; height:100%; background:var(--primary); border-radius:999px; } .bfill.warn { background:var(--bad); }
+    .btrack { height:.7rem; background:var(--line); border-radius:999px; overflow:hidden; display:block; } .bfill { display:block; height:100%; background:var(--primary); border-radius:999px; } .bfill.warn { background:var(--bad); }
     .bval { text-align:right; font-weight:700; }
-    .lcharts { display:grid; grid-auto-flow:column; grid-auto-columns:1fr; gap:1rem; height:100%; } .lchart { min-width:0; display:flex; flex-direction:column; } .ltitle { font-weight:700; font-size:.9rem; margin-bottom:.2rem; }
-    .growth { width:100%; height:100%; min-height:0; color:var(--text); }
-    .donutwrap { display:flex; flex-direction:column; align-items:center; gap:.7rem; } .donut { width:100%; max-width:180px; color:var(--text); }
-    .dlegend { width:100%; display:flex; flex-direction:column; gap:.5rem; } .lrow { display:flex; flex-direction:column; gap:.2rem; font-size:.88rem; }
+    .lcharts { display:grid; grid-auto-flow:column; grid-auto-columns:minmax(0,1fr); gap:.6rem; height:100%; } .lchart { min-width:0; min-height:0; display:flex; flex-direction:column; } .ltitle { font-weight:700; font-size:.85rem; }
+    .growth { flex:1; min-height:0; width:100%; color:var(--text); }
+    .donutwrap { display:flex; flex-direction:column; align-items:center; gap:.6rem; } .donut { width:clamp(90px,15vh,150px); height:clamp(90px,15vh,150px); color:var(--text); }
+    .dlegend { width:100%; display:flex; flex-direction:column; gap:.45rem; } .lrow { display:flex; flex-direction:column; gap:.2rem; font-size:.86rem; }
     .ltop { display:flex; align-items:center; gap:.45rem; } .ltop i { width:.7rem; height:.7rem; border-radius:50%; display:inline-block; } .ltop .ln { flex:1; } .ltop .lv { font-weight:700; }
-    .minitable { overflow:auto; } .minitable .chip2 { font-size:.8rem; padding:.1rem .6rem; }
-    table.mini { font-size:.88rem; } table.mini th { position:sticky; top:0; } table.mini td { padding:.45rem .6rem; }
-    #dashBody > .minitable { border:1px solid var(--line); border-radius:.7rem; }
+    .minitable { overflow:auto; } .minitable .chip2 { font-size:.78rem; padding:.1rem .6rem; }
+    table.mini { font-size:.86rem; } table.mini th { position:sticky; top:0; } table.mini td { padding:.42rem .6rem; }
     table.mini tr.r-fail { background:rgba(220,38,38,.13); } table.mini tr.r-risk { background:rgba(245,158,11,.14); }
     .cfail { color:var(--bad); font-weight:700; }
     .chip2 { display:inline-block; padding:.03rem .45rem; border-radius:999px; font-size:.68rem; font-weight:700; background:var(--line); color:var(--text-2); margin-right:.25rem; }
@@ -101,10 +106,8 @@
     details.rules { position:relative; } details.rules summary { cursor:pointer; font-size:.8rem; font-weight:600; }
     .rulesbox { position:absolute; right:0; top:1.8rem; z-index:5; width:min(360px,90vw); max-height:60vh; overflow:auto; background:var(--card); border:1px solid var(--border); border-radius:.7rem; padding:.6rem; box-shadow:0 12px 30px rgb(0 0 0/.3); display:flex; flex-direction:column; gap:.4rem; }
     #rulesGrid { display:flex; flex-direction:column; gap:.3rem; } .rl { display:flex; justify-content:space-between; align-items:center; gap:.5rem; font-size:.76rem; } .rl input { width:5rem; }
-    .rcard { max-width:720px; border:1px solid var(--border); border-radius:.7rem; padding:.9rem 1.1rem; background:var(--card); } .rcard h2 { margin:0 0 .2rem; }
-    @media print { body * { visibility:hidden; } #cardPrint, #cardPrint * { visibility:visible; } #cardPrint { position:absolute; left:0; top:0; width:100%; border:0; color:#000; background:#fff; } .minitable { max-height:none !important; overflow:visible !important; } }
-    @media (max-width:1000px) { .kpis4 { grid-template-columns:repeat(2,1fr); } .drow.w21, .drow.e2 { grid-template-columns:1fr; } .dpanel.tall { height:auto; min-height:18rem; max-height:26rem; } }
-    @media (max-width:560px) { .kpis4 { grid-template-columns:1fr; } .kval { font-size:2.5rem; } }
+    @media (max-width:1100px) { #dashBody.fit { grid-template-columns:repeat(2,minmax(0,1fr)); grid-template-rows:auto; grid-auto-rows:minmax(18rem,auto); } .kpis4 { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+    @media (max-width:640px) { #dashBody.fit { grid-template-columns:1fr; } .kpis4 { grid-template-columns:1fr; } }
     @media (max-width:860px) { .c-src, .c-sy { display:none; } .toolbar input[type=text] { width:7rem; } }
 </style>
 </head>
@@ -162,7 +165,7 @@
         </div>
         <div class="pane hidden" id="dashView">
             <div class="toolbar">
-                <div class="seg" id="dashSeg"><button type="button" data-t="overview" class="on">Overview</button><button type="button" data-t="classes">Classes</button><button type="button" data-t="watch">Watchlist</button><button type="button" data-t="honors">Honors &amp; promotion</button><button type="button" data-t="card">Report card</button></div>
+                <div class="seg" id="dashSeg"><button type="button" data-t="overview" class="on">Overview</button><button type="button" data-t="classes">Classes</button><button type="button" data-t="watch">Watchlist</button><button type="button" data-t="honors">Honors &amp; promotion</button></div>
                 <span class="grow"></span>
                 <details class="rules"><summary>⚙ Rules</summary><div class="rulesbox"><p class="note">Editable defaults. Confirm them against your grading policy. They are saved on this device.</p><div id="rulesGrid"></div><button type="button" class="btn sm" id="rulesReset">Reset to defaults</button></div></details>
             </div>
@@ -595,7 +598,7 @@ const RULE_DEFS = [
 ];
 const rules = {}; RULE_DEFS.forEach(d => { rules[d[0]] = d[2]; });
 try { Object.assign(rules, JSON.parse(localStorage.getItem(RULES_KEY) || '{}')); } catch (e) {}
-let dashTab = 'overview', dashClass = '', dashStudent = '';
+let dashTab = 'overview', dashClass = '';
 
 function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; }
 function num(v) { if (v === null || v === undefined) return null; const t = String(v).trim(); return /^-?\d+(\.\d+)?$/.test(t) ? parseFloat(t) : null; }
@@ -674,7 +677,7 @@ function bars(items, fmtv, lo) {
     return w;
 }
 function lineChart(title, labels, vals, color) {
-    const NS = 'http://www.w3.org/2000/svg', W = 460, H = 240, L = 36, R = 30, T = 20, B = 34;
+    const NS = 'http://www.w3.org/2000/svg', W = 250, H = 215, L = 28, R = 22, T = 20, B = 28, PADX = 14;
     const mkS = (n, a) => { const e = document.createElementNS ? document.createElementNS(NS, n) : el(n); Object.keys(a).forEach(k => e.setAttribute(k, a[k])); return e; };
     const wrap = el('div', 'lchart'); wrap.appendChild(el('div', 'ltitle', title));
     const nums = vals.filter(v => v !== null);
@@ -682,13 +685,13 @@ function lineChart(title, labels, vals, color) {
     let lo = Math.max(0, Math.floor((Math.min.apply(null, nums) - 5) / 5) * 5), hi = Math.min(100, Math.ceil((Math.max.apply(null, nums) + 5) / 5) * 5);
     if (hi - lo < 10) hi = Math.min(100, lo + 10);
     const svg = mkS('svg', { viewBox: '0 0 ' + W + ' ' + H, class: 'growth' });
-    const ys = v => T + (H - T - B) * (1 - (v - lo) / (hi - lo)), xs = i => L + (W - L - R) * (labels.length === 1 ? .5 : i / (labels.length - 1));
-    for (let g = 0; g <= 4; g++) { const v = lo + (hi - lo) * g / 4, y = ys(v); svg.appendChild(mkS('line', { x1: L, x2: W - R, y1: y, y2: y, stroke: 'currentColor', 'stroke-opacity': '.12' })); const t = mkS('text', { x: L - 6, y: y + 4, 'font-size': 11, 'text-anchor': 'end', fill: 'currentColor', 'fill-opacity': '.65' }); t.textContent = Math.round(v); svg.appendChild(t); }
+    const ys = v => T + (H - T - B) * (1 - (v - lo) / (hi - lo)), xs = i => L + PADX + (W - L - R - PADX - 6) * (labels.length === 1 ? .5 : i / (labels.length - 1));
+    for (let g = 0; g <= 3; g++) { const v = lo + (hi - lo) * g / 3, y = ys(v); svg.appendChild(mkS('line', { x1: L, x2: W - R, y1: y, y2: y, stroke: 'currentColor', 'stroke-opacity': '.12' })); const t = mkS('text', { x: L - 5, y: y + 3.5, 'font-size': 10, 'text-anchor': 'end', fill: 'currentColor', 'fill-opacity': '.6' }); t.textContent = Math.round(v); svg.appendChild(t); }
     const pts = vals.map((v, i) => v === null ? null : [xs(i), ys(v), v]).filter(Boolean);
-    svg.appendChild(mkS('polygon', { points: [[pts[0][0], H - B]].concat(pts.map(p => [p[0], p[1]])).concat([[pts[pts.length - 1][0], H - B]]).map(p => p.join(',')).join(' '), fill: color, 'fill-opacity': '.14' }));
-    svg.appendChild(mkS('polyline', { points: pts.map(p => p[0] + ',' + p[1]).join(' '), fill: 'none', stroke: color, 'stroke-width': 3, 'stroke-linejoin': 'round' }));
-    pts.forEach(p => { svg.appendChild(mkS('circle', { cx: p[0], cy: p[1], r: 4.5, fill: color })); const t = mkS('text', { x: p[0], y: p[1] - 10, 'font-size': 13, 'font-weight': 700, 'text-anchor': 'middle', fill: 'currentColor' }); t.textContent = f1(p[2]); svg.appendChild(t); });
-    labels.forEach((lb, i) => { const t = mkS('text', { x: xs(i), y: H - 10, 'font-size': 12, 'text-anchor': 'middle', fill: 'currentColor', 'fill-opacity': '.75' }); t.textContent = lb; svg.appendChild(t); });
+    svg.appendChild(mkS('polygon', { points: [[pts[0][0], H - B]].concat(pts.map(p => [p[0], p[1]])).concat([[pts[pts.length - 1][0], H - B]]).map(p => p.join(',')).join(' '), fill: color, 'fill-opacity': '.16' }));
+    svg.appendChild(mkS('polyline', { points: pts.map(p => p[0] + ',' + p[1]).join(' '), fill: 'none', stroke: color, 'stroke-width': 2.8, 'stroke-linejoin': 'round' }));
+    pts.forEach(p => { svg.appendChild(mkS('circle', { cx: p[0], cy: p[1], r: 4, fill: color })); const t = mkS('text', { x: p[0], y: p[1] - 9, 'font-size': 12, 'font-weight': 700, 'text-anchor': 'middle', fill: 'currentColor' }); t.textContent = f1(p[2]); svg.appendChild(t); });
+    labels.forEach((lb, i) => { const t = mkS('text', { x: xs(i), y: H - 9, 'font-size': 10.5, 'text-anchor': 'middle', fill: 'currentColor', 'fill-opacity': '.75' }); t.textContent = lb; svg.appendChild(t); });
     wrap.appendChild(svg); return wrap;
 }
 function donut(parts, center, sub) {
@@ -725,36 +728,29 @@ function viewOverview(body, classes) {
     const idx = studentIndex(classes), all = [].concat.apply([], classes.map(c => c.students)), st = stats(all), watch = idx.filter(needsWatch).length;
     const k = el('div', 'kpis4');
     k.appendChild(kpiCard('blue', 'Students', idx.length.toLocaleString(), 'across ' + classes.length + ' classes', '🎓'));
-    k.appendChild(kpiCard('teal', 'Average grade', f1(st.avg), 'all periods graded so far', '📊'));
+    k.appendChild(kpiCard('navy', 'Average grade', f1(st.avg), 'all periods graded so far', '📊'));
     k.appendChild(kpiCard('green', 'Pass rate', pct(st.pass), st.failing.toLocaleString() + ' failing grades', '✅'));
-    k.appendChild(kpiCard('orange', 'On watchlist', watch.toLocaleString(), 'failing ' + rules.riskFails + '+, sharp drop or flagged', '⚠️'));
+    k.appendChild(kpiCard('yellow', 'On watchlist', watch.toLocaleString(), 'failing ' + rules.riskFails + '+, sharp drop or flagged', '⚠️'));
     body.appendChild(k);
 
-    // row 2: growth (wide) + pass/fail donut
-    const r2 = el('div', 'drow w21'); body.appendChild(r2);
+    // six equal panels (3 x 2) that share the remaining height, so the page needs no scrolling
     const gwrap = el('div', 'lcharts');
-    [['COLLEGE', 'Tertiary', '#6366f1', ['Prelims', 'Midterm', 'Pre-Finals', 'Finals']], ['SHS', 'Senior High', '#f59e0b', ['Term 1', 'Term 2', 'Term 3']]].forEach(sr => {
+    [['COLLEGE', 'Tertiary', '#1aa7d6', ['Prelims', 'Midterm', 'Pre-Fin.', 'Finals']], ['SHS', 'Senior High', '#f5b800', ['Term 1', 'Term 2', 'Term 3']]].forEach(sr => {
         const cs = classes.filter(c => c.format === sr[0]); if (!cs.length) return;
         gwrap.appendChild(lineChart(sr[1], sr[3], sr[3].map((_, i) => mean(cs.flatMap(c => c.students.map(s => s.per[i] && s.per[i].v)).filter(v => v !== null && v !== undefined))), sr[2]));
     });
-    r2.appendChild(panel('Grade growth by period', gwrap, 'Average grade per period, all students in scope', 'tall'));
+    body.appendChild(panel('Grade growth by period', gwrap, 'Average grade per period'));
     const pass = all.filter(s => s.passed === true).length, fail = all.filter(s => s.passed === false).length, prog = all.length - pass - fail;
-    r2.appendChild(panel('Pass vs. fail', donut([{ label: 'Passing', value: pass, color: '#22c55e' }, { label: 'Failing', value: fail, color: '#ef4444' }, { label: 'In progress', value: prog, color: '#94a3b8' }], pct(st.pass), 'pass rate'), 'Every student-subject grade in scope', 'tall'));
-
-    // row 3: weakest sections / subjects
-    const r3 = el('div', 'drow e2'); body.appendChild(r3);
+    body.appendChild(panel('Pass vs. fail', donut([{ label: 'Passing', value: pass, color: '#22c55e' }, { label: 'Failing', value: fail, color: '#ef4444' }, { label: 'In progress', value: prog, color: '#94a3b8' }], pct(st.pass), 'pass rate'), 'All student-subject grades'));
     const sec = classes.map(c => ({ c: c, s: stats(c.students) })).sort((a, b) => (a.s.pass === null) - (b.s.pass === null) || a.s.pass - b.s.pass);
-    r3.appendChild(panel('Pass rate by section', bars(sec.map(x => ({ label: (x.c.section || x.c.key) + (x.c.subject ? ' · ' + x.c.subject : ''), value: x.s.pass === null ? null : x.s.pass * 100, warn: x.s.pass !== null && x.s.pass < .75 })), v => Math.round(v) + '%'), 'Lowest first', 'tall'));
+    body.appendChild(panel('Pass rate by section', bars(sec.map(x => ({ label: (x.c.section || x.c.key) + (x.c.subject ? ' · ' + x.c.subject : ''), value: x.s.pass === null ? null : x.s.pass * 100, warn: x.s.pass !== null && x.s.pass < .75 })), v => Math.round(v) + '%'), 'Lowest first'));
     const bySubj = new Map(); classes.forEach(c => { const key = c.subject || c.key; if (!bySubj.has(key)) bySubj.set(key, []); bySubj.get(key).push.apply(bySubj.get(key), c.students); });
     const subj = Array.from(bySubj.entries()).map(([key, s]) => ({ k: key, s: stats(s) })).sort((a, b) => (a.s.avg === null) - (b.s.avg === null) || a.s.avg - b.s.avg);
-    r3.appendChild(panel('Average grade by subject', bars(subj.map(x => ({ label: x.k, value: x.s.avg, warn: x.s.avg !== null && x.s.avg < 75 })), v => f1(v), 50), 'Lowest first, to spot difficult subjects (bars start at 50)', 'tall'));
-
-    // row 4: campus scorecard / teacher load
-    const r4 = el('div', 'drow e2'); body.appendChild(r4);
+    body.appendChild(panel('Average grade by subject', bars(subj.map(x => ({ label: x.k, value: x.s.avg, warn: x.s.avg !== null && x.s.avg < 75 })), v => f1(v), 50), 'Lowest first (bars start at 50)'));
     const camp = groupClasses(classes, c => c.campus.toLowerCase(), c => c.campus).sort((a, b) => (b.s.pass || 0) - (a.s.pass || 0));
-    r4.appendChild(panel('Campus scorecard', table(['#', 'Campus', 'Classes', 'Students', 'Avg', 'Pass rate'], camp.map((r, i) => ({ cells: [i + 1, r.label, r.classes, r.s.n.toLocaleString(), f1(r.s.avg), rateChip(r.s.pass)] }))), 'Ranked by pass rate. On-time submission and attendance columns arrive in a later phase.', 'tall'));
+    body.appendChild(panel('Campus scorecard', table(['#', 'Campus', 'Classes', 'Students', 'Avg', 'Pass'], camp.map((r, i) => ({ cells: [i + 1, r.label, r.classes, r.s.n.toLocaleString(), f1(r.s.avg), rateChip(r.s.pass)] }))), 'Ranked by pass rate'));
     const teach = groupClasses(classes, c => normName(c.teacher), c => c.teacher).sort((a, b) => (a.s.pass === null) - (b.s.pass === null) || a.s.pass - b.s.pass);
-    r4.appendChild(panel('Teacher load vs results', table(['Teacher', 'Classes', 'Students', 'Avg', 'Pass rate'], teach.map(r => ({ cells: [r.label, r.classes, r.s.n.toLocaleString(), f1(r.s.avg), rateChip(r.s.pass)] }))), 'Class size and workload next to pass rate (lowest pass rate first)', 'tall'));
+    body.appendChild(panel('Teacher load vs results', table(['Teacher', 'Classes', 'Students', 'Avg', 'Pass'], teach.map(r => ({ cells: [r.label, r.classes, r.s.n.toLocaleString(), f1(r.s.avg), rateChip(r.s.pass)] }))), 'Lowest pass rate first'));
 }
 function viewClasses(body, classes) {
     if (!dashClass || !classes.some(c => c.path === dashClass)) dashClass = classes[0].path;
@@ -790,26 +786,13 @@ function viewHonors(body, classes) {
     body.appendChild(el('p', 'note', 'Outcomes use the Rules (honors and retention cutoffs are editable defaults). Honors, remediation and retention are only decided once every grade is final; until then students show as pending.'));
     body.appendChild(table(['Student', 'No.', 'Average', 'Failing', 'Basis', 'Outcome'], idx.map(e => ({ cells: [e.name, e.no, f1(e.avg), e.fails.length, e.provisional ? 'Provisional' : 'Final', chip(e.outcome, outcomeKind(e.outcome))] }))));
 }
-function viewCard(body, classes) {
-    const idx = studentIndex(classes).sort((a, b) => a.name.localeCompare(b.name));
-    if (!dashStudent || !idx.some(e => e.no === dashStudent)) dashStudent = idx[0].no;
-    const sel = el('select'); idx.forEach(e => { const o = el('option', '', e.name + ' (' + e.no + ')'); o.value = e.no; sel.appendChild(o); }); sel.value = dashStudent;
-    sel.onchange = () => { dashStudent = sel.value; renderDash(); };
-    const pb = el('button', 'btn sm primary', '🖨 Print'); pb.onclick = () => window.print();
-    const bar = el('div', 'row2'); bar.appendChild(sel); bar.appendChild(pb); body.appendChild(bar);
-    const e = idx.find(x => x.no === dashStudent), card = el('div', 'rcard'); card.id = 'cardPrint';
-    card.appendChild(el('h2', '', 'Report Card')); card.appendChild(el('p', '', e.name + ' · ' + e.no));
-    card.appendChild(el('p', 'note', [e.items[0].c.campus, 'S.Y. ' + (e.items[0].c.sy || '—'), e.items[0].c.term].filter(Boolean).join(' · ')));
-    card.appendChild(table(['Subject', 'Teacher', 'Period grades', 'Final', 'Result'], e.items.map(i => ({ cells: [i.c.subject || i.c.key, i.c.teacher, i.s.per.map((q, k) => (i.c.format === 'SHS' ? 'T' + (k + 1) : ['P', 'M', 'PF', 'F'][k]) + ' ' + (q.v === null ? '—' : f1(q.v))).join('  '), i.s.finalV !== null ? f1(i.s.finalV) : (i.s.finalE !== null ? String(i.s.finalE) : '—'), i.s.passed === false ? 'Failed' : i.s.passed ? 'Passed' : 'In progress'], cls: i.s.passed === false ? 'r-fail' : '' }))));
-    card.appendChild(el('p', '', 'Average: ' + f1(e.avg) + ' · Failing subjects: ' + e.fails.length + ' · Outcome: ' + e.outcome + (e.provisional ? ' (provisional)' : '')));
-    card.appendChild(el('p', 'note', 'Attendance and missing-task records will be added in a later update.'));
-    body.appendChild(card);
-}
 function renderDash() {
     const body = $('dashBody'); body.innerHTML = '';
     const classes = scopeClasses();
     if (!classes.length) { body.appendChild(el('p', 'note', 'No records in this scope. Change the filters above.')); return; }
-    ({ overview: viewOverview, classes: viewClasses, watch: viewWatch, honors: viewHonors, card: viewCard })[dashTab](body, classes);
+    body.className = dashTab === 'overview' ? 'fit' : 'flexcol';
+    ({ overview: viewOverview, classes: viewClasses, watch: viewWatch, honors: viewHonors })[dashTab](body, classes);
+    Array.from(body.children).forEach(c => { if (/minitable/.test(c.className)) c.className += ' grow'; });   // top-level tables fill the screen and scroll inside
 }
 function refreshDash() { if (!$('dashView').classList.contains('hidden')) renderDash(); }
 
