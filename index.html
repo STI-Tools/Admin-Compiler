@@ -4,98 +4,114 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Classroom Data Compiler (Admin)</title>
+<script>
+(function () {
+    var d = document.documentElement, t = null;
+    try { t = localStorage.getItem('ucdt_theme'); } catch (e) {}
+    if (t !== 'dark' && t !== 'light') t = (window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light';
+    d.dataset.theme = t;
+})();
+</script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <style>
-    :root { --bg:#f8fafc; --card:#fff; --text:#1e293b; --muted:#64748b; --border:#cbd5e1; --primary:#6366f1; --primary-h:#4f46e5; --ok:#16a34a; --bad:#dc2626; --soft:#eef2ff; --input:#fff; }
-    @media (prefers-color-scheme: dark) { :root { --bg:#0b1020; --card:#121a2e; --text:#e5e7eb; --muted:#94a3b8; --border:#2b3654; --primary:#6366f1; --primary-h:#818cf8; --ok:#4ade80; --bad:#f87171; --soft:#1b2447; --input:#0e1527; } }
+    :root { --primary:#4f46e5; --primary-h:#4338ca; --bg:#f1f5f9; --card:#ffffff; --text:#1e293b; --text-2:#334155; --muted:#64748b; --border:#cbd5e1; --line:#e2e8f0; --surface:#f8fafc; --input:#ffffff; --soft:#eef2ff; --ok:#16a34a; --bad:#dc2626; --warn-bg:#fffbeb; --warn-bd:#fcd34d; }
+    [data-theme="dark"] { --primary:#6366f1; --primary-h:#818cf8; --bg:#0b1020; --card:#121a2e; --text:#e5e7eb; --text-2:#cbd5e1; --muted:#94a3b8; --border:#2f3b52; --line:#243049; --surface:#0f172a; --input:#0b1220; --soft:#1e1b4b; --ok:#4ade80; --bad:#f87171; --warn-bg:#2a2208; --warn-bd:#7a5c0a; }
     * { box-sizing:border-box; }
-    body { margin:0; font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif; background:var(--bg); color:var(--text); padding:1rem; }
-    .wrap { max-width:1100px; margin:0 auto; display:flex; flex-direction:column; gap:1rem; }
-    h1 { font-size:1.25rem; margin:0; } h2 { font-size:1rem; margin:0 0 .6rem; }
-    .sub { color:var(--muted); font-size:.85rem; margin:.2rem 0 0; }
-    .card { background:var(--card); border:1px solid var(--border); border-radius:.8rem; padding:1rem; }
-    .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:.7rem; }
-    .f { display:flex; flex-direction:column; gap:.25rem; min-width:0; }
-    label { font-size:.75rem; font-weight:600; color:var(--muted); }
-    input[type=text], input[type=password] { padding:.5rem .6rem; border:1px solid var(--border); border-radius:.5rem; background:var(--input); color:var(--text); font-size:.9rem; width:100%; }
-    button { background:var(--primary); color:#fff; border:0; padding:.5rem .9rem; border-radius:.5rem; font-weight:600; font-size:.85rem; cursor:pointer; }
-    button:hover { background:var(--primary-h); } button:disabled { opacity:.45; cursor:not-allowed; }
-    button.ghost { background:transparent; color:var(--text); border:1px solid var(--border); } button.ghost:hover { background:var(--soft); }
-    button.ok { background:var(--ok); color:#fff; }
-    .row { display:flex; flex-wrap:wrap; gap:.5rem; align-items:center; }
-    .status { font-size:.85rem; color:var(--muted); margin-top:.6rem; min-height:1.2em; } .status.bad { color:var(--bad); } .status.good { color:var(--ok); }
-    .tablewrap { overflow:auto; max-height:55vh; border:1px solid var(--border); border-radius:.6rem; margin-top:.6rem; }
-    table { border-collapse:collapse; width:100%; font-size:.82rem; }
-    th, td { padding:.4rem .55rem; border-bottom:1px solid var(--border); text-align:left; white-space:nowrap; }
-    th { position:sticky; top:0; background:var(--soft); z-index:1; }
-    td.wrapcell { white-space:normal; min-width:180px; }
-    .badge { display:inline-block; padding:.05rem .45rem; border-radius:999px; font-size:.7rem; font-weight:700; }
-    .b-col { background:#dbeafe; color:#1e40af; } .b-shs { background:#fef3c7; color:#92400e; }
-    .warn { font-size:.78rem; color:var(--bad); margin:.3rem 0 0; }
-    .note { font-size:.75rem; color:var(--muted); }
+    html, body { height:100%; }
+    body { margin:0; font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif; background:var(--bg); color:var(--text); font-size:14px; }
+    .app { height:100dvh; display:flex; flex-direction:column; max-width:1280px; margin:0 auto; padding:.6rem .8rem; gap:.5rem; }
     .hidden { display:none !important; }
-    #protectedContent { display:flex; flex-direction:column; gap:1rem; }
+    .bar { display:flex; align-items:center; gap:.6rem; }
+    .brand { font-weight:700; font-size:1rem; display:flex; align-items:center; gap:.5rem; }
+    .chip { font-size:.7rem; font-weight:600; padding:.1rem .5rem; border-radius:999px; background:var(--soft); color:var(--primary); }
+    .grow { flex:1; }
+    .btn, .icon, select, input[type=text], input[type=password] { font:inherit; }
+    .btn { border:1px solid var(--border); background:var(--card); color:var(--text); padding:.4rem .75rem; border-radius:.55rem; font-weight:600; font-size:.82rem; cursor:pointer; white-space:nowrap; }
+    .btn:hover { background:var(--soft); } .btn:disabled { opacity:.45; cursor:not-allowed; }
+    .btn.primary { background:var(--primary); border-color:var(--primary); color:#fff; } .btn.primary:hover { background:var(--primary-h); }
+    .btn.sm { padding:.28rem .6rem; font-size:.76rem; }
+    .icon { width:2rem; height:2rem; border:1px solid var(--border); background:var(--card); color:var(--text); border-radius:.55rem; cursor:pointer; font-size:.95rem; line-height:1; }
+    .icon:hover { background:var(--soft); }
+    select, input[type=text], input[type=password] { padding:.38rem .55rem; border:1px solid var(--border); border-radius:.55rem; background:var(--input); color:var(--text); font-size:.82rem; min-width:0; }
     input[readonly] { opacity:.7; }
+    .notice { display:flex; align-items:center; gap:.6rem; padding:.45rem .7rem; border:1px solid var(--warn-bd); background:var(--warn-bg); border-radius:.6rem; font-size:.83rem; }
+    .notice span { flex:1; min-width:0; }
+    .login { margin:6vh auto 0; width:min(420px,100%); background:var(--card); border:1px solid var(--border); border-radius:.9rem; padding:1.1rem; display:flex; flex-direction:column; gap:.7rem; }
+    .login h2 { margin:0; font-size:1.05rem; }
+    .login .f { display:flex; flex-direction:column; gap:.2rem; } .login label { font-size:.72rem; font-weight:600; color:var(--muted); }
+    .login input { width:100%; }
+    .note { font-size:.74rem; color:var(--muted); margin:0; }
+    .work { flex:1; min-height:0; display:flex; flex-direction:column; gap:.5rem; background:var(--card); border:1px solid var(--border); border-radius:.9rem; padding:.6rem; }
+    .toolbar { display:flex; flex-wrap:wrap; gap:.4rem; align-items:center; }
+    .toolbar select { max-width:11.5rem; } .toolbar input[type=text] { width:9.5rem; }
+    .seg { display:inline-flex; border:1px solid var(--border); border-radius:.55rem; overflow:hidden; }
+    .seg button { border:0; background:var(--card); color:var(--text-2); padding:.3rem .65rem; font-size:.78rem; font-weight:600; cursor:pointer; }
+    .seg button + button { border-left:1px solid var(--border); }
+    .seg button.on { background:var(--primary); color:#fff; }
+    .tablewrap { flex:1; min-height:0; overflow:auto; border:1px solid var(--line); border-radius:.6rem; background:var(--surface); }
+    table { border-collapse:collapse; width:100%; font-size:.8rem; }
+    th, td { padding:.32rem .5rem; border-bottom:1px solid var(--line); text-align:left; vertical-align:middle; }
+    th { position:sticky; top:0; background:var(--soft); color:var(--text-2); font-size:.72rem; text-transform:uppercase; letter-spacing:.03em; z-index:1; white-space:nowrap; }
+    tbody tr { cursor:pointer; } tbody tr:hover { background:var(--soft); } tbody tr.sel { background:var(--soft); }
+    td.cls { min-width:200px; } td.cls b { font-weight:600; display:block; } td.cls small { color:var(--muted); display:block; max-width:34ch; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    td.nw { white-space:nowrap; } td.num { text-align:right; }
+    .badge { display:inline-block; padding:.04rem .42rem; border-radius:999px; font-size:.68rem; font-weight:700; }
+    .b-col { background:#dbeafe; color:#1e40af; } .b-shs { background:#fef3c7; color:#92400e; }
+    [data-theme="dark"] .b-col { background:#1e3a8a; color:#bfdbfe; } [data-theme="dark"] .b-shs { background:#78350f; color:#fde68a; }
+    .empty td { text-align:center; color:var(--muted); padding:1.2rem; cursor:default; }
+    .foot { display:flex; flex-wrap:wrap; gap:.3rem .9rem; align-items:center; font-size:.76rem; color:var(--muted); }
+    .status.bad { color:var(--bad); } .status.good { color:var(--ok); }
+    details.warn { font-size:.76rem; color:var(--bad); } details.warn summary { cursor:pointer; } details.warn div { max-height:5rem; overflow:auto; padding:.2rem 0 0 .8rem; }
+    @media (max-width:860px) { .c-src, .c-sy { display:none; } .toolbar input[type=text] { width:7rem; } }
 </style>
 </head>
 <body>
-<div class="wrap">
-    <div>
-        <h1>📚 Classroom Data Compiler <span class="note">(Admin)</span></h1>
-        <p class="sub">Fetches class records from the private vault, then compiles the ones you tick into one Excel file with two worksheets: <b>Tertiary</b> and <b>SHS</b>. Nothing is uploaded anywhere; data stays in this browser tab.</p>
+<div class="app">
+    <header class="bar">
+        <div class="brand">📚 <span>Classroom Compiler</span><span class="chip hidden" id="countChip"></span></div>
+        <span class="grow"></span>
+        <button class="icon hidden" id="refreshBtn" title="Refresh from vault">🔄</button>
+        <button class="icon hidden" id="signOutBtn" title="Sign out">🔒</button>
+        <button class="icon" id="themeBtn" title="Switch theme">🌙</button>
+    </header>
+
+    <div class="notice hidden" id="notice">
+        <span>📥 <b id="noticeText"></b> Refresh from the vault now?</span>
+        <button class="btn sm primary" id="noticeRefresh">Refresh</button>
+        <button class="btn sm" id="noticeDismiss">Later</button>
     </div>
 
-    <div class="card" id="authBox">
+    <section class="login" id="authBox">
         <h2>🔒 Admin sign-in</h2>
-        <p class="note" style="margin:0 0 .7rem;">Sign in with your read-only GitHub token for the vault. Tap <b>Save</b> when your browser or password manager offers, and next time it's one tap. The token is held in memory only and is forgotten on sign out or when this tab closes.</p>
-        <form id="loginForm" autocomplete="on">
-            <div class="grid">
-                <div class="f"><label for="loginUser">Account</label><input type="text" id="loginUser" name="username" autocomplete="username" value="classroom-vault-admin" readonly></div>
-                <div class="f"><label for="patToken">GitHub token (Contents: Read-only)</label><input type="password" id="patToken" name="password" autocomplete="current-password" placeholder="github_pat_..." required></div>
-            </div>
-            <div class="row" style="margin-top:.7rem;"><button type="submit" id="signInBtn">Sign in</button></div>
+        <p class="note">Use your read-only GitHub token for the vault. Tap <b>Save</b> when your browser or password manager offers, so next time it's one tap. The token is kept in memory only.</p>
+        <form id="loginForm" autocomplete="on" style="display:flex;flex-direction:column;gap:.6rem;">
+            <div class="f"><label for="loginUser">Account</label><input type="text" id="loginUser" name="username" autocomplete="username" value="classroom-vault-admin" readonly></div>
+            <div class="f"><label for="patToken">GitHub token (Contents: Read-only)</label><input type="password" id="patToken" name="password" autocomplete="current-password" placeholder="github_pat_..." required></div>
+            <button type="submit" class="btn primary" id="signInBtn">Sign in</button>
         </form>
-        <div class="status" id="authStatus"></div>
-    </div>
+        <div class="status note" id="authStatus"></div>
+    </section>
 
-    <div id="protectedContent" class="hidden">
-    <div class="card">
-        <div class="row">
-            <button id="refreshBtn">↻ Refresh from vault</button>
-            <button class="ghost" id="signOutBtn">Sign out</button>
-            <span class="note">Signed in · STI-Tools / Classroom-Data-Vault</span>
-        </div>
-        <div class="status" id="fetchStatus"></div>
-    </div>
-
-    <div class="card">
-        <h2>1 · Choose records</h2>
-        <div class="row">
-            <button class="ghost" id="selAll">Select All</button>
-            <button class="ghost" id="selNone">Select None</button>
-            <button class="ghost" id="selCol">Tertiary Only</button>
-            <button class="ghost" id="selShs">SHS Only</button>
-            <input type="text" id="filter" placeholder="Filter by class, file, instructor…" style="max-width:280px;margin-left:auto;">
+    <section class="work hidden" id="protectedContent">
+        <div class="toolbar">
+            <select id="fSY" title="School year"><option value="">All school years</option></select>
+            <select id="fTerm" title="Semester / term"><option value="">All terms</option></select>
+            <div class="seg" id="fFmt"><button type="button" data-f="" class="on">All</button><button type="button" data-f="COLLEGE">Tertiary</button><button type="button" data-f="SHS">SHS</button></div>
+            <input type="text" id="filter" placeholder="Search…">
+            <span class="grow"></span>
+            <button class="btn sm" id="selAll">Select all</button>
+            <button class="btn sm" id="selNone">Clear</button>
+            <button class="btn primary" id="compileBtn" disabled>⬇ Export .xlsx<span id="expCount"></span></button>
         </div>
         <div class="tablewrap">
             <table>
-                <thead><tr><th><input type="checkbox" id="chkAll" title="Toggle visible"></th><th>Class</th><th>Format</th><th>File</th><th>Source last modified</th><th>Vault updated</th><th>Students</th></tr></thead>
-                <tbody id="tbody"><tr><td colspan="7" class="note">No records fetched yet.</td></tr></tbody>
+                <thead><tr><th style="width:1.6rem"><input type="checkbox" id="chkAll" title="Toggle visible"></th><th>Class</th><th>Format</th><th class="c-sy">School year</th><th>Term</th><th class="num">Students</th><th class="c-src">Source modified</th><th>Vault updated</th></tr></thead>
+                <tbody id="tbody"></tbody>
             </table>
         </div>
-        <div class="status" id="selStatus"></div>
-    </div>
-
-    <div class="card">
-        <h2>2 · Compile</h2>
-        <div class="row">
-            <button class="ok" id="compileBtn" disabled>⬇ Download Compiled .xlsx</button>
-            <span class="note">One workbook · worksheet “Tertiary” + worksheet “SHS”. An empty set still gets its worksheet with headers and a note.</span>
-        </div>
-        <div id="warnings"></div>
-        <div class="status" id="compileStatus"></div>
-    </div>
-    </div>
+        <div class="foot"><span class="status" id="fetchStatus"></span><span id="selStatus"></span><span class="status" id="compileStatus"></span></div>
+        <details class="warn hidden" id="warnDetails"><summary id="warnSummary"></summary><div id="warnings"></div></details>
+    </section>
 </div>
 
 <script>
@@ -104,7 +120,7 @@
 const COLLEGE_META = [['Section',['Section']],['Subject',['Subject']],['Code',['Code']],['Class No.',['Class No.','Class No']],['Instructor',['Instructor']],
     ['Branch',['Branch','Campus']],['Dept',['Dept','Department']],['SY',['SY','School Year']],['Sem',['Sem','Semester']],['Room',['Room']],['Schedule',['Day+Time']]];
 const SHS_META = [['Grade Level',['Grade Level']],['Section',['Section']],['Subject',['Subject']],['Code',['Code']],['Instructor',['Instructor']],
-    ['Campus',['Campus','Branch']],['Department',['Department','Dept']],['School Year',['School Year','SY']],['Room',['Room']],['Schedule',['Day+Time']]];
+    ['Campus',['Campus','Branch']],['Department',['Department','Dept']],['School Year',['School Year','SY']],['Room',['Room']],['Schedule',['Day+Time']],['Term',['@term']]];
 const COLLEGE_BASE = ['PRELIMS','PRELIMS EQV','MIDTERM','MIDTERM EQV','PRE-FINALS','PRE-FINALS EQV','FINALS','FINALS EQV','FINAL GRADE','FINAL GRADE EQV','REMARKS'];
 const SHS_BASE = ['TERM 1','TERM 2','TERM 3','FINAL GRADE','REMARKS & DESCRIPTOR'];
 
@@ -113,6 +129,7 @@ function txt(v) { return String(cell(v)).trim(); }
 function trimMeta(meta) { const o = {}; Object.keys(meta || {}).forEach(k => { o[k.trim()] = meta[k]; }); return o; }
 function pick(meta, names) {
     for (const n of names) {
+        if (n === '@term') continue; // filled in by extractRecord
         if (n === 'Day+Time') { const d = txt(meta['Day']) || txt(meta['Schedule (Day)']) || txt(meta['Schedule']), t = txt(meta['Time']); if (d || t) return (d + ' ' + t).trim(); continue; }
         if (txt(meta[n]) !== '') return txt(meta[n]);
     }
@@ -126,7 +143,7 @@ function findSummaryRows(rec) {
     return n ? { name: n, rows: sd[n] } : null;
 }
 // Returns { meta:[...values], metaHeaders:[...], cols:[labels], students:[{no,name,vals:{label:value}}], warning }
-function extractRecord(rec) {
+function extractCore(rec) {
     const isSHS = rec.format === 'SHS';
     const spec = isSHS ? SHS_META : COLLEGE_META;
     const meta = trimMeta(rec.meta);
@@ -182,6 +199,39 @@ function extractRecord(rec) {
     }
     return out;
 }
+function normSY(v) {
+    const m = String(v || '').match(/(\d{4})\D+(\d{2,4})/); if (!m) return '';
+    let b = m[2]; if (b.length === 2) b = m[1].slice(0, 2) + b;
+    return m[1] + ' - ' + b;
+}
+function normSem(v) {
+    const raw = String(v || '').trim(), t = raw.toLowerCase(); if (!t) return '';
+    if (/summer|mid\s*-?year|3rd|third/.test(t)) return 'Summer';
+    if (/1st|first|(^|\D)1(\D|$)/.test(t)) return '1st Semester';
+    if (/2nd|second|(^|\D)2(\D|$)/.test(t)) return '2nd Semester';
+    return raw;
+}
+// STI exports are named "<SY>-<term> ..." e.g. "2026-27-1 BSCS 2-101 ...xlsx"
+function fileParts(name) {
+    const m = String(name || '').match(/^\s*(\d{4}-\d{2})-(\d)(?!\d)/);
+    return m ? { sy: normSY(m[1]), n: Number(m[2]) } : null;
+}
+// Adds school year + semester/term (used for filtering and as export columns)
+function extractRecord(rec) {
+    const out = extractCore(rec), isSHS = rec.format === 'SHS';
+    const meta = trimMeta(rec.meta), ft = fileParts(rec.fileName);
+    out.sy = normSY(pick(meta, ['SY', 'School Year'])) || (ft ? ft.sy : '');
+    let term = '';
+    if (isSHS) {
+        if (ft) term = 'Term ' + ft.n;
+        else for (let n = 3; n >= 1 && !term; n--) if (out.students.some(s => /^\d+(\.\d+)?$/.test(String(s.vals['TERM ' + n] == null ? '' : s.vals['TERM ' + n]).trim()))) term = 'Term ' + n;
+    } else term = normSem(pick(meta, ['Sem', 'Semester'])) || (ft ? normSem(String(ft.n)) : '');
+    out.term = term || 'Unspecified';
+    const hs = out.metaHeaders;
+    const iSY = hs.findIndex(h => h === 'SY' || h === 'School Year'); if (iSY >= 0 && !out.metaVals[iSY]) out.metaVals[iSY] = out.sy;
+    const iT = hs.indexOf('Term'); if (iT >= 0) out.metaVals[iT] = term;
+    return out;
+}
 // Build the AOA for one worksheet from a list of records of one format.
 function buildSheetAOA(records, isSHS, emptyNote) {
     const spec = isSHS ? SHS_META : COLLEGE_META;
@@ -193,7 +243,7 @@ function buildSheetAOA(records, isSHS, emptyNote) {
     const header = metaHeaders.concat(['Student No.', 'Student Name'], finalGrade);
     const aoa = [header];
     const iSec = metaHeaders.indexOf('Section'), iSub = metaHeaders.indexOf('Subject');
-    ext.sort((a, b) => (a.x.metaVals[iSec] + '|' + a.x.metaVals[iSub]).localeCompare(b.x.metaVals[iSec] + '|' + b.x.metaVals[iSub], undefined, { numeric: true }));
+    ext.sort((a, b) => (a.x.sy + '|' + a.x.term + '|' + a.x.metaVals[iSec] + '|' + a.x.metaVals[iSub]).localeCompare(b.x.sy + '|' + b.x.term + '|' + b.x.metaVals[iSec] + '|' + b.x.metaVals[iSub], undefined, { numeric: true }));
     ext.forEach(e => e.x.students.forEach(s => aoa.push(e.x.metaVals.concat([s.no, s.name], finalGrade.map(c => (c in s.vals ? s.vals[c] : ''))))));
     if (!ext.length || aoa.length === 1) aoa.push([ext.length ? 'The selected records contained no student rows.' : emptyNote].concat(new Array(header.length - 1).fill('')));
     return { aoa: aoa, header: header, warnings: ext.filter(e => e.x.warning).map(e => (e.rec.classKey || e.rec.fileName) + ': ' + e.x.warning) };
@@ -201,17 +251,27 @@ function buildSheetAOA(records, isSHS, emptyNote) {
 // </extract>
 
 // ====================== UI / GitHub ======================
-const CONFIG = { OWNER: 'STI-Tools', REPO: 'Classroom-Data-Vault', BRANCH: 'main', FOLDER: 'records', IDLE_LOCK_MS: 10 * 60 * 1000 };
+const CONFIG = { OWNER: 'STI-Tools', REPO: 'Classroom-Data-Vault', BRANCH: 'main', FOLDER: 'records', IDLE_LOCK_MS: 10 * 60 * 1000, POLL_MS: 45000 };
 const $ = id => document.getElementById(id);
 let records = [];          // [{path, rec, x, selected}]
 let adminToken = null;     // memory only: never written to sessionStorage/localStorage
 let lastActivity = Date.now();
+let fmt = '';              // '', 'COLLEGE', 'SHS'
+let known = new Map();     // path -> sha from the last vault listing
+let noticeSig = '', pollTimer = null;
+const BASE_TITLE = document.title;
 
-function setStatus(id, msg, cls) { const e = $(id); e.textContent = msg; e.className = 'status' + (cls ? ' ' + cls : ''); }
+function setStatus(id, msg, cls) { const e = $(id); e.textContent = msg; e.className = (e.className.includes('note') ? 'status note' : 'status') + (cls ? ' ' + cls : ''); }
 function enc(s) { return encodeURIComponent(s); }
 function encPath(p) { return p.split('/').filter(Boolean).map(enc).join('/'); }
-function fmtDate(v) { if (v === null || v === undefined || v === '') return '—'; const d = new Date(v); return isNaN(d) ? '—' : d.toLocaleString(); }
+function fmtDate(v, short) { if (v === null || v === undefined || v === '') return '—'; const d = new Date(v); if (isNaN(d)) return '—'; return short ? d.toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : d.toLocaleString(); }
 const REPO_API = '/repos/' + enc(CONFIG.OWNER) + '/' + enc(CONFIG.REPO);
+const FOLDER_API = () => REPO_API + '/contents/' + encPath(CONFIG.FOLDER) + '?ref=' + enc(CONFIG.BRANCH);
+
+// ---- theme (shares the "ucdt_theme" choice with the Unified Classroom Toolkit) ----
+function syncTheme() { const dark = document.documentElement.dataset.theme === 'dark'; $('themeBtn').textContent = dark ? '☀️' : '🌙'; $('themeBtn').title = dark ? 'Switch to light theme' : 'Switch to dark theme'; }
+$('themeBtn').onclick = () => { const next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'; document.documentElement.dataset.theme = next; try { localStorage.setItem('ucdt_theme', next); } catch (e) {} syncTheme(); };
+syncTheme();
 
 async function gh(path, accept) {
     const res = await fetch('https://api.github.com' + path + (path.includes('?') ? '&' : '?') + '_=' + Date.now(), {
@@ -228,6 +288,12 @@ async function gh(path, accept) {
 ['click', 'keydown', 'mousemove', 'touchstart'].forEach(ev => document.addEventListener(ev, () => { lastActivity = Date.now(); }, { passive: true }));
 setInterval(() => { if (adminToken && Date.now() - lastActivity > CONFIG.IDLE_LOCK_MS) signOut('Signed out after inactivity. Sign in again to continue.'); }, 15000);
 
+// ---- sign in / out ----
+function setSignedIn(on) {
+    $('authBox').classList.toggle('hidden', on); $('protectedContent').classList.toggle('hidden', !on);
+    $('refreshBtn').classList.toggle('hidden', !on); $('signOutBtn').classList.toggle('hidden', !on);
+    if (!on) $('countChip').classList.add('hidden');
+}
 $('loginForm').addEventListener('submit', async e => {
     e.preventDefault();
     const token = $('patToken').value.trim();
@@ -237,33 +303,38 @@ $('loginForm').addEventListener('submit', async e => {
     try {
         await gh(REPO_API);                      // proves the token can see the private vault repo
         lastActivity = Date.now();
-        $('authBox').classList.add('hidden'); $('protectedContent').classList.remove('hidden');
-        $('patToken').value = ''; setStatus('authStatus', '');
+        setSignedIn(true); $('patToken').value = ''; setStatus('authStatus', '');
+        startPolling();
         await fetchRecords();
     } catch (err) {
         adminToken = null; setStatus('authStatus', 'Sign-in failed: ' + err.message, 'bad');
     } finally { $('signInBtn').disabled = false; }
 });
-
 function signOut(msg) {
-    adminToken = null; records = []; renderTable();           // student data is dropped from memory too
-    $('protectedContent').classList.add('hidden'); $('authBox').classList.remove('hidden');
-    $('patToken').value = ''; $('warnings').innerHTML = ''; setStatus('compileStatus', ''); setStatus('fetchStatus', '');
+    adminToken = null; records = []; known = new Map(); noticeSig = ''; stopPolling(); hideNotice();
+    renderTable(); setSignedIn(false);                         // student data is dropped from memory too
+    $('patToken').value = ''; $('warnDetails').classList.add('hidden'); setStatus('compileStatus', ''); setStatus('fetchStatus', '');
     setStatus('authStatus', msg || 'Signed out.');
 }
 $('signOutBtn').onclick = () => signOut();
 $('refreshBtn').onclick = () => fetchRecords();
 
+// ---- fetch records ----
+async function listVault() {
+    const list = await (await gh(FOLDER_API())).json();
+    if (!Array.isArray(list)) throw new Error('"' + CONFIG.FOLDER + '" is not a folder.');
+    return list.filter(f => f.type === 'file' && /\.json$/i.test(f.name));
+}
 async function fetchRecords() {
     if (!adminToken) return;
     const keep = new Set(records.filter(r => r.selected).map(r => r.path));
-    $('refreshBtn').disabled = true; records = []; renderTable();
+    $('refreshBtn').disabled = true; hideNotice();
     try {
-        setStatus('fetchStatus', 'Listing ' + CONFIG.FOLDER + '/ …');
-        const list = await (await gh(REPO_API + '/contents/' + encPath(CONFIG.FOLDER) + '?ref=' + enc(CONFIG.BRANCH))).json();
-        if (!Array.isArray(list)) throw new Error('"' + CONFIG.FOLDER + '" is not a folder.');
-        const files = list.filter(f => f.type === 'file' && /\.json$/i.test(f.name));
-        if (!files.length) { setStatus('fetchStatus', 'No .json records in ' + CONFIG.FOLDER + '/ yet. Upload an Excel class record in the toolkit first.', 'bad'); return; }
+        setStatus('fetchStatus', 'Listing vault…');
+        const files = await listVault();
+        known = new Map(files.map(f => [f.path, f.sha]));
+        records = [];
+        if (!files.length) { buildFilters(); renderTable(); setStatus('fetchStatus', 'No records in the vault yet. Upload an Excel class record in the toolkit first.', 'bad'); return; }
         const errors = []; let done = 0, next = 0;
         async function worker() {
             while (next < files.length) {
@@ -279,52 +350,113 @@ async function fetchRecords() {
         }
         await Promise.all([worker(), worker(), worker(), worker()]);
         if (!adminToken) return;                                   // signed out mid-fetch
-        records.sort((a, b) => (a.rec.format + a.rec.classKey).localeCompare(b.rec.format + b.rec.classKey));
-        renderTable();
-        setStatus('fetchStatus', 'Loaded ' + records.length + ' record(s)' + (errors.length ? ' · ' + errors.length + ' failed: ' + errors.slice(0, 3).join(' | ') : '.'), errors.length ? 'bad' : 'good');
+        records.sort((a, b) => (b.x.sy + a.rec.format + a.rec.classKey).localeCompare(a.x.sy + b.rec.format + b.rec.classKey));
+        buildFilters(); applyFilterSelection(); renderTable();
+        setStatus('fetchStatus', errors.length ? errors.length + ' failed: ' + errors.slice(0, 2).join(' | ') : 'Up to date · ' + new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }), errors.length ? 'bad' : 'good');
     } catch (e) {
         if (e.status === 401) signOut('Token rejected. Sign in again.');
         else setStatus('fetchStatus', 'Fetch failed: ' + e.message, 'bad');
     } finally { $('refreshBtn').disabled = false; }
 }
 
-function visible(r) {
-    const q = $('filter').value.trim().toLowerCase(); if (!q) return true;
-    return (r.rec.classKey + ' ' + r.rec.fileName + ' ' + r.rec.format + ' ' + r.x.metaVals.join(' ')).toLowerCase().includes(q);
+// ---- new-upload notification (polls the folder listing; one cheap request) ----
+function startPolling() { stopPolling(); pollTimer = setInterval(pollVault, CONFIG.POLL_MS); }
+function stopPolling() { if (pollTimer) clearInterval(pollTimer); pollTimer = null; }
+function prettyName(f) { return f.name.replace(/__(COLLEGE|SHS)\.json$/i, '').replace(/-/g, ' '); }
+async function pollVault() {
+    if (!adminToken || document.hidden || $('refreshBtn').disabled) return;   // skip while a refresh is running
+    try {
+        const files = await listVault();
+        const added = files.filter(f => !known.has(f.path)), changed = files.filter(f => known.has(f.path) && known.get(f.path) !== f.sha);
+        if (!added.length && !changed.length) return;
+        const sig = added.concat(changed).map(f => f.path + f.sha).sort().join('|');
+        if (sig === noticeSig) return;                              // already dismissed
+        noticeSig = sig;
+        const n = added.length + changed.length;
+        $('noticeText').textContent = n === 1 ? (added.length ? 'A new class record was uploaded: ' : 'A class record was updated: ') + prettyName((added[0] || changed[0])) + '.' : n + ' class records were uploaded or updated.';
+        $('notice').classList.remove('hidden'); document.title = '(' + n + ') ' + BASE_TITLE;
+    } catch (e) { if (e.status === 401) signOut('Token rejected. Sign in again.'); }
 }
+function hideNotice() { $('notice').classList.add('hidden'); document.title = BASE_TITLE; }
+$('noticeRefresh').onclick = () => fetchRecords();
+$('noticeDismiss').onclick = () => hideNotice();
+document.addEventListener('visibilitychange', () => { if (!document.hidden) pollVault(); });
+
+// ---- filters ----
+const TERM_ORDER = ['1st Semester', '2nd Semester', 'Summer', 'Term 1', 'Term 2', 'Term 3'];
+function fillSelect(sel, values, placeholder) {
+    const cur = sel.value; sel.innerHTML = '';
+    const o0 = document.createElement('option'); o0.value = ''; o0.textContent = placeholder; sel.appendChild(o0);
+    values.forEach(v => { const o = document.createElement('option'); o.value = v; o.textContent = v; sel.appendChild(o); });
+    sel.value = values.includes(cur) ? cur : '';
+}
+function buildFilters() {
+    const sys = Array.from(new Set(records.map(r => r.x.sy).filter(Boolean))).sort().reverse();
+    fillSelect($('fSY'), sys, 'All school years');
+    buildTermOptions();
+}
+function buildTermOptions() {
+    const sy = $('fSY').value;
+    const terms = Array.from(new Set(records.filter(r => (!fmt || (r.rec.format === 'SHS' ? 'SHS' : 'COLLEGE') === fmt) && (!sy || r.x.sy === sy)).map(r => r.x.term)));
+    terms.sort((a, b) => { const ia = TERM_ORDER.indexOf(a), ib = TERM_ORDER.indexOf(b); return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib) || a.localeCompare(b); });
+    fillSelect($('fTerm'), terms, fmt === 'SHS' ? 'All terms' : fmt === 'COLLEGE' ? 'All semesters' : 'All semesters / terms');
+}
+function visible(r) {
+    const f = r.rec.format === 'SHS' ? 'SHS' : 'COLLEGE';
+    if (fmt && f !== fmt) return false;
+    if ($('fSY').value && r.x.sy !== $('fSY').value) return false;
+    if ($('fTerm').value && r.x.term !== $('fTerm').value) return false;
+    const q = $('filter').value.trim().toLowerCase();
+    return !q || (r.rec.classKey + ' ' + r.rec.fileName + ' ' + r.x.metaVals.join(' ')).toLowerCase().includes(q);
+}
+function applyFilterSelection() { records.forEach(r => { if (!visible(r)) r.selected = false; }); } // never export rows you can't see
+function onFilter() { buildTermOptions(); applyFilterSelection(); renderTable(); }
+$('fSY').onchange = onFilter; $('fTerm').onchange = () => { applyFilterSelection(); renderTable(); };
+$('filter').oninput = () => { applyFilterSelection(); renderTable(); };
+$('fFmt').addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    fmt = b.dataset.f; Array.from($('fFmt').children).forEach(x => x.classList.toggle('on', x === b)); onFilter();
+});
+
+// ---- table ----
 function renderTable() {
     const tb = $('tbody'); tb.innerHTML = '';
-    if (!records.length) { tb.innerHTML = '<tr><td colspan="7" class="note">No records fetched yet.</td></tr>'; updateSel(); return; }
-    records.forEach((r, i) => {
-        if (!visible(r)) return;
-        const tr = document.createElement('tr');
-        const td = (t, cls) => { const c = document.createElement('td'); if (cls) c.className = cls; c.textContent = t; tr.appendChild(c); return c; };
-        const c0 = document.createElement('td'); const cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = r.selected;
-        cb.onchange = () => { r.selected = cb.checked; updateSel(); }; c0.appendChild(cb); tr.appendChild(c0);
-        td(r.rec.classKey, 'wrapcell');
-        const cf = document.createElement('td'); const b = document.createElement('span'); b.className = 'badge ' + (r.rec.format === 'SHS' ? 'b-shs' : 'b-col');
-        b.textContent = r.rec.format === 'SHS' ? 'SHS' : 'COLLEGE'; cf.appendChild(b); tr.appendChild(cf);
-        td(r.rec.fileName || r.path, 'wrapcell');
-        td(fmtDate(r.rec.sourceLastModified)); td(fmtDate(r.rec.updatedAt));
-        td(String(r.x.students.length || r.rec.studentCount || 0));
+    const rows = records.filter(visible);
+    $('countChip').textContent = records.length + ' records'; $('countChip').classList.toggle('hidden', !adminToken || !records.length);
+    if (!rows.length) {
+        const tr = document.createElement('tr'); tr.className = 'empty'; const td = document.createElement('td'); td.colSpan = 8;
+        td.textContent = records.length ? 'No records match these filters.' : 'No records loaded.'; tr.appendChild(td); tb.appendChild(tr);
+    }
+    rows.forEach(r => {
+        const tr = document.createElement('tr'); if (r.selected) tr.className = 'sel';
+        const td = (cls, t, title) => { const c = document.createElement('td'); if (cls) c.className = cls; if (t !== undefined) c.textContent = t; if (title) c.title = title; tr.appendChild(c); return c; };
+        const c0 = td(''); const cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = r.selected; c0.appendChild(cb);
+        const toggle = v => { r.selected = v; cb.checked = v; tr.classList.toggle('sel', v); updateSel(); };
+        cb.onclick = ev => { ev.stopPropagation(); toggle(cb.checked); };
+        tr.onclick = () => toggle(!r.selected);
+        const cc = td('cls'); const b = document.createElement('b'); b.textContent = r.rec.classKey; const sm = document.createElement('small'); sm.textContent = r.rec.fileName || r.path; sm.title = r.rec.fileName || r.path; cc.appendChild(b); cc.appendChild(sm);
+        const cf = td('nw'); const bd = document.createElement('span'); bd.className = 'badge ' + (r.rec.format === 'SHS' ? 'b-shs' : 'b-col'); bd.textContent = r.rec.format === 'SHS' ? 'SHS' : 'Tertiary'; cf.appendChild(bd);
+        td('nw c-sy', r.x.sy || '—'); td('nw', r.x.term);
+        td('nw num', String(r.x.students.length || r.rec.studentCount || 0));
+        td('nw c-src', fmtDate(r.rec.sourceLastModified, true), fmtDate(r.rec.sourceLastModified));
+        td('nw', fmtDate(r.rec.updatedAt, true), fmtDate(r.rec.updatedAt));
         tb.appendChild(tr);
     });
     updateSel();
 }
-function setSel(fn) { records.forEach(r => { if (visible(r)) r.selected = fn(r); }); renderTable(); }
-$('selAll').onclick = () => setSel(() => true);
-$('selNone').onclick = () => setSel(() => false);
-$('selCol').onclick = () => { records.forEach(r => { r.selected = r.rec.format !== 'SHS'; }); renderTable(); };
-$('selShs').onclick = () => { records.forEach(r => { r.selected = r.rec.format === 'SHS'; }); renderTable(); };
-$('chkAll').onchange = e => setSel(() => e.target.checked);
-$('filter').oninput = renderTable;
+function setSel(v) { records.forEach(r => { if (visible(r)) r.selected = v; }); renderTable(); }
+$('selAll').onclick = () => setSel(true);
+$('selNone').onclick = () => { records.forEach(r => { r.selected = false; }); renderTable(); };
+$('chkAll').onchange = e => setSel(e.target.checked);
 function updateSel() {
     const s = records.filter(r => r.selected);
     const col = s.filter(r => r.rec.format !== 'SHS'), shs = s.filter(r => r.rec.format === 'SHS');
-    $('selStatus').textContent = records.length ? (s.length + ' selected · Tertiary: ' + col.length + ' class(es), ' + col.reduce((n, r) => n + r.x.students.length, 0) + ' student rows · SHS: ' + shs.length + ' class(es), ' + shs.reduce((n, r) => n + r.x.students.length, 0) + ' student rows') : '';
-    $('compileBtn').disabled = !s.length;
+    const cnt = a => a.reduce((n, r) => n + r.x.students.length, 0);
+    $('selStatus').textContent = records.length ? (s.length + ' selected' + (s.length ? ' · Tertiary ' + col.length + ' (' + cnt(col) + ' students) · SHS ' + shs.length + ' (' + cnt(shs) + ')' : '')) : '';
+    $('compileBtn').disabled = !s.length; $('expCount').textContent = s.length ? ' (' + s.length + ')' : '';
 }
 
+// ---- export ----
 $('compileBtn').onclick = () => {
     try {
         const sel = records.filter(r => r.selected).map(r => r.rec);
@@ -338,11 +470,13 @@ $('compileBtn').onclick = () => {
             XLSX.utils.book_append_sheet(wb, ws, name);
         });
         const d = new Date(), p = n => String(n).padStart(2, '0');
-        XLSX.writeFile(wb, 'Compiled_Class_Records_' + d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + '.xlsx');
-        const w = t.warnings.concat(s.warnings);
-        $('warnings').innerHTML = ''; w.forEach(x => { const p2 = document.createElement('p'); p2.className = 'warn'; p2.textContent = '⚠ ' + x; $('warnings').appendChild(p2); });
-        setStatus('compileStatus', 'Downloaded: Tertiary ' + (t.aoa.length - 1) + ' row(s), SHS ' + (s.aoa.length - 1) + ' row(s).', 'good');
-    } catch (e) { setStatus('compileStatus', 'Compile failed: ' + e.message, 'bad'); }
+        const tag = [$('fSY').value, $('fTerm').value].filter(Boolean).map(x => x.replace(/\s*-\s*/g, '-').replace(/\s+/g, '-')).join('_');
+        XLSX.writeFile(wb, 'Compiled_Class_Records_' + (tag ? tag + '_' : '') + d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + '.xlsx');
+        const w = t.warnings.concat(s.warnings); $('warnings').innerHTML = '';
+        w.forEach(x => { const q = document.createElement('div'); q.textContent = '⚠ ' + x; $('warnings').appendChild(q); });
+        $('warnSummary').textContent = '⚠ ' + w.length + ' note' + (w.length > 1 ? 's' : '') + ' about the export'; $('warnDetails').classList.toggle('hidden', !w.length);
+        setStatus('compileStatus', 'Exported: Tertiary ' + (t.aoa.length - 1) + ' row(s), SHS ' + (s.aoa.length - 1) + ' row(s).', 'good');
+    } catch (e) { setStatus('compileStatus', 'Export failed: ' + e.message, 'bad'); }
 };
 </script>
 </body>
