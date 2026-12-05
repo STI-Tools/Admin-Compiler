@@ -12,7 +12,6 @@
     d.dataset.theme = t;
 })();
 </script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -583,26 +582,99 @@ function updateSel() {
     $('compileBtn').disabled = !s.length; $('expCount').textContent = s.length ? ' (' + s.length + ')' : '';
 }
 
-// ---- export ----
-$('compileBtn').onclick = () => {
-    try {
-        const sel = records.filter(r => r.selected).map(r => r.rec);
-        const t = buildSheetAOA(sel.filter(r => r.format !== 'SHS'), false, 'No Tertiary (College) class records were selected.');
-        const s = buildSheetAOA(sel.filter(r => r.format === 'SHS'), true, 'No Senior High School class records were selected.');
-        const wb = XLSX.utils.book_new();
-        [['Tertiary', t], ['SHS', s]].forEach(([name, o]) => {
-            const ws = XLSX.utils.aoa_to_sheet(o.aoa);
-            ws['!cols'] = o.header.map((h, i) => ({ wch: Math.min(34, Math.max(h.length + 2, ...o.aoa.slice(1, 60).map(r => String(r[i] === undefined ? '' : r[i]).length + 1))) }));
-            ws['!autofilter'] = { ref: XLSX.utils.encode_range({ s: { r: 0, c: 0 }, e: { r: Math.max(0, o.aoa.length - 1), c: o.header.length - 1 } }) };
-            XLSX.utils.book_append_sheet(wb, ws, name);
+// ---- export: follows Grades_Template.xlsx (Tertiary + High School sheets, same columns, fonts and widths) ----
+// <xlsxwriter>
+// Minimal .xlsx writer (no external library): SpreadsheetML parts packed in an uncompressed zip.
+const CRC_TABLE = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+function crc32(b) { let c = 0xFFFFFFFF; for (let i = 0; i < b.length; i++) c = CRC_TABLE[(c ^ b[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; }
+async function deflateRaw(u8) { const cs = new CompressionStream('deflate-raw'), w = cs.writable.getWriter(); w.write(u8); w.close(); return new Uint8Array(await new Response(cs.readable).arrayBuffer()); }
+async function zipStore(files) {
+    const enc = new TextEncoder(), parts = [], central = []; let off = 0;
+    const u16 = n => [n & 255, (n >>> 8) & 255], u32 = n => [n & 255, (n >>> 8) & 255, (n >>> 16) & 255, (n >>> 24) & 255];
+    const d = new Date(), dosTime = (d.getHours() << 11) | (d.getMinutes() << 5) | (d.getSeconds() >> 1), dosDate = ((d.getFullYear() - 1980) << 9) | ((d.getMonth() + 1) << 5) | d.getDate();
+    for (const f of files) {
+        const name = enc.encode(f.name), crc = crc32(f.data), sz = f.data.length;
+        let body = f.data, method = 0;   // deflate when the browser supports it (much smaller files), otherwise store
+        if (typeof CompressionStream !== 'undefined' && sz > 200) { try { const d = await deflateRaw(f.data); if (d.length < sz) { body = d; method = 8; } } catch (e) {} }
+        const lh = new Uint8Array([0x50, 0x4b, 3, 4, ...u16(20), ...u16(0x0800), ...u16(method), ...u16(dosTime), ...u16(dosDate), ...u32(crc), ...u32(body.length), ...u32(sz), ...u16(name.length), ...u16(0)]);
+        parts.push(lh, name, body); central.push({ name: name, crc: crc, csz: body.length, sz: sz, method: method, off: off }); off += lh.length + name.length + body.length;
+    }
+    const cstart = off;
+    central.forEach(c => {
+        const ch = new Uint8Array([0x50, 0x4b, 1, 2, ...u16(20), ...u16(20), ...u16(0x0800), ...u16(c.method), ...u16(dosTime), ...u16(dosDate), ...u32(c.crc), ...u32(c.csz), ...u32(c.sz), ...u16(c.name.length), ...u16(0), ...u16(0), ...u16(0), ...u16(0), ...u32(0), ...u32(c.off)]);
+        parts.push(ch, c.name); off += ch.length + c.name.length;
+    });
+    parts.push(new Uint8Array([0x50, 0x4b, 5, 6, ...u16(0), ...u16(0), ...u16(central.length), ...u16(central.length), ...u32(off - cstart), ...u32(cstart), ...u16(0)]));
+    return new Blob(parts, { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+}
+const xmlEsc = v => String(v).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+function colLetter(i) { let s = '', n = i + 1; while (n > 0) { const m = (n - 1) % 26; s = String.fromCharCode(65 + m) + s; n = Math.floor((n - 1) / 26); } return s; }
+// style ids: 1 = centered, 2 = bold centered (header), 3 = left
+function sheetXml(sh, selected) {
+    const nCols = sh.header.length, enc = v => v;
+    let x = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><dimension ref="A1:' + colLetter(nCols - 1) + (sh.rows.length + 1) + '"/>';
+    x += '<sheetViews><sheetView showGridLines="0"' + (selected ? ' tabSelected="1"' : '') + ' workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/><selection pane="bottomLeft"/></sheetView></sheetViews><sheetFormatPr defaultRowHeight="15"/>';
+    x += '<cols>' + sh.widths.map((w, i) => '<col min="' + (i + 1) + '" max="' + (i + 1) + '" width="' + w + '" style="' + (sh.aligns[i] === 'l' ? 3 : 1) + '" customWidth="1"/>').join('') + '</cols><sheetData>';
+    const cell = (ref, v, st) => v === '' || v === null || v === undefined ? '' : (typeof v === 'number' && isFinite(v) ? '<c r="' + ref + '" s="' + st + '"><v>' + v + '</v></c>' : '<c r="' + ref + '" s="' + st + '" t="inlineStr"><is><t xml:space="preserve">' + xmlEsc(v) + '</t></is></c>');
+    x += '<row r="1">' + sh.header.map((h, i) => cell(colLetter(i) + '1', h, 2)).join('') + '</row>';
+    sh.rows.forEach((r, ri) => { x += '<row r="' + (ri + 2) + '">' + r.map((v, i) => cell(colLetter(i) + (ri + 2), v, sh.aligns[i] === 'l' ? 3 : 1)).join('') + '</row>'; });
+    return x + '</sheetData></worksheet>';
+}
+async function buildXlsx(sheets) {
+    const enc = new TextEncoder(), H = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n', NS = 'http://schemas.openxmlformats.org/', RS = NS + 'officeDocument/2006/relationships';
+    const files = [
+        ['[Content_Types].xml', H + '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>' + sheets.map((_, i) => '<Override PartName="/xl/worksheets/sheet' + (i + 1) + '.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>').join('') + '<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>'],
+        ['_rels/.rels', H + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="' + RS + '/officeDocument" Target="xl/workbook.xml"/></Relationships>'],
+        ['xl/workbook.xml', H + '<workbook xmlns="' + NS + 'spreadsheetml/2006/main" xmlns:r="' + RS + '"><sheets>' + sheets.map((s, i) => '<sheet name="' + xmlEsc(s.name) + '" sheetId="' + (i + 1) + '" r:id="rId' + (i + 1) + '"/>').join('') + '</sheets></workbook>'],
+        ['xl/_rels/workbook.xml.rels', H + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' + sheets.map((_, i) => '<Relationship Id="rId' + (i + 1) + '" Type="' + RS + '/worksheet" Target="worksheets/sheet' + (i + 1) + '.xml"/>').join('') + '<Relationship Id="rId' + (sheets.length + 1) + '" Type="' + RS + '/styles" Target="styles.xml"/></Relationships>'],
+        ['xl/styles.xml', H + '<styleSheet xmlns="' + NS + 'spreadsheetml/2006/main"><fonts count="2"><font><sz val="11"/><name val="Calibri"/><family val="2"/></font><font><b/><sz val="11"/><name val="Calibri"/><family val="2"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="4"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyAlignment="1"><alignment horizontal="left" vertical="center"/></xf></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>']
+    ].concat(sheets.map((s, i) => ['xl/worksheets/sheet' + (i + 1) + '.xml', sheetXml(s, i === 0)]));
+    return await zipStore(files.map(f => ({ name: f[0], data: enc.encode(f[1]) })));
+}
+// </xlsxwriter>
+
+// ---- template rows: Campus | Student ID | Student Name | Section | Teacher | Course Code | Subject | Class Number | grades... | Final Grade ----
+const cleanCampus = v => String(v || '').replace(/\s*-\s*/g, '-').trim();
+function cleanTeacher(n) {   // "FRANCISCO, NEIL JAY" -> "Neil Jay Francisco": First Middle Last, like the template
+    let t = String(n || '').trim().replace(/\s+/g, ' '); if (!t) return '';
+    const i = t.indexOf(','); if (i > 0) t = (t.slice(i + 1).trim() + ' ' + t.slice(0, i).trim()).trim();
+    if (t === t.toUpperCase()) t = t.toLowerCase().replace(/(^|[\s\-'])([a-zà-ÿñ])/g, (m, a, b) => a + b.toUpperCase());
+    return t;
+}
+const asId = v => { const t = String(v === null || v === undefined ? '' : v).trim(); return /^\d{1,15}$/.test(t) ? Number(t) : t; };
+function templateRows(rows, isSHS) {
+    const out = [], labels = isSHS ? ['TERM 1', 'TERM 2', 'TERM 3'] : ['PRELIMS', 'MIDTERM', 'PRE-FINALS', 'FINALS'];
+    rows.forEach(r => {
+        const x = r.x, m = k => { const i = x.metaHeaders.indexOf(k); return i < 0 ? '' : String(x.metaVals[i] || '').trim(); };
+        const campus = cleanCampus(m(isSHS ? 'Campus' : 'Branch')), section = m('Section'), teacher = cleanTeacher(m('Instructor')), code = m('Code'), subject = m('Subject') || r.rec.classKey, classNo = isSHS ? '' : asId(m('Class No.'));
+        x.students.forEach(st => {
+            const g = l => { const v = num(st.vals[l]); return v === null ? '' : Math.round(v * 100) / 100; };   // ungraded stays blank
+            out.push({ k: [section, st.name, subject], cells: [campus, asId(st.no), st.name, section, teacher, code, subject, classNo].concat(labels.map(g), [g('FINAL GRADE')]) });
         });
+    });
+    const cmp = (a, b) => String(a).localeCompare(String(b), undefined, { numeric: true, sensitivity: 'base' });
+    out.sort((a, b) => cmp(a.k[0], b.k[0]) || cmp(a.k[1], b.k[1]) || cmp(a.k[2], b.k[2]));   // grouped by section, then student, then subject
+    return out.map(o => o.cells);
+}
+const W_BASE = [13.71, 13.14, 38.43, 9.14, 22.43, 13.14, 29.71, 13.29], A_BASE = ['c', 'c', 'c', 'c', 'l', 'c', 'l', 'c'];
+const HEAD_BASE = ['Campus', 'Student ID', 'Student Name', 'Section', 'Teacher', 'Course Code', 'Subject', 'Class Number'];
+$('compileBtn').onclick = async () => {
+    try {
+        const sel = records.filter(r => r.selected);
+        const tRows = templateRows(sel.filter(r => r.rec.format !== 'SHS'), false), sRows = templateRows(sel.filter(r => r.rec.format === 'SHS'), true);
+        const blob = await buildXlsx([
+            { name: 'Tertiary', header: HEAD_BASE.concat(['Prelim', 'Midterm', 'Prefinals', 'Finals', 'Final Grade']), rows: tRows, widths: W_BASE.concat([13, 13, 13, 13, 13]), aligns: A_BASE.concat(['c', 'c', 'c', 'c', 'c']) },
+            { name: 'High School', header: HEAD_BASE.concat(['Term 1', 'Term 2', 'Term 3', 'Final Grade']), rows: sRows, widths: W_BASE.concat([13, 13, 13, 13]), aligns: A_BASE.concat(['c', 'c', 'c', 'c']) }
+        ]);
         const d = new Date(), p = n => String(n).padStart(2, '0');
         const tag = [$('fSY').value, $('fTerm').value].filter(Boolean).map(x => x.replace(/\s*-\s*/g, '-').replace(/\s+/g, '-')).join('_');
-        XLSX.writeFile(wb, 'Compiled_Class_Records_' + (tag ? tag + '_' : '') + d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + '.xlsx');
-        const w = t.warnings.concat(s.warnings); $('warnings').innerHTML = '';
+        const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+        a.download = 'Compiled_Class_Records_' + (tag ? tag + '_' : '') + d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + '.xlsx';
+        document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
+        const w = sel.filter(r => r.x.warning).map(r => (r.rec.classKey || r.rec.fileName) + ': ' + r.x.warning); $('warnings').innerHTML = '';
         w.forEach(x => { const q = document.createElement('div'); q.textContent = '⚠ ' + x; $('warnings').appendChild(q); });
         $('warnSummary').textContent = '⚠ ' + w.length + ' note' + (w.length > 1 ? 's' : '') + ' about the export'; $('warnDetails').classList.toggle('hidden', !w.length);
-        setStatus('compileStatus', 'Exported: Tertiary ' + (t.aoa.length - 1) + ' row(s), SHS ' + (s.aoa.length - 1) + ' row(s).', 'good');
+        setStatus('compileStatus', 'Exported: Tertiary ' + tRows.length + ' row(s), High School ' + sRows.length + ' row(s).', 'good');
     } catch (e) { setStatus('compileStatus', 'Export failed: ' + e.message, 'bad'); }
 };
 
