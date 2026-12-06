@@ -83,6 +83,8 @@
     .sthead { display:flex; flex-direction:column; gap:.1rem; margin-bottom:.4rem; } .stname { font-size:1.15rem; }
     .stavg { display:flex; align-items:baseline; gap:.5rem; margin-bottom:.5rem; } .stavg b { font-size:2.4rem; line-height:1; font-weight:700; color:var(--link); } .stavg span { color:var(--muted); font-size:.85rem; }
     .idbox { margin-top:.6rem; padding:.55rem .7rem; border:1px solid var(--warn-bd); background:var(--warn-bg); border-radius:.7rem; font-size:.82rem; } .idbox p { margin:.25rem 0 0; } .warnline { color:var(--bad); }
+    table.gradetbl th:not(:first-child), table.gradetbl td:not(:first-child) { text-align:center; white-space:nowrap; } table.gradetbl td:first-child { min-width:9rem; }
+    .subjname { display:block; font-weight:600; } .subjteacher { display:block; font-size:.76rem; color:var(--muted); }
     .wherecell { font-size:.78rem; color:var(--muted); line-height:1.35; max-width:34rem; } .acts { display:flex; gap:.35rem; flex-wrap:wrap; }
     .row2 { display:flex; gap:.6rem; align-items:center; flex-wrap:wrap; }
     .kpis { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:.7rem; }
@@ -1151,7 +1153,11 @@ function viewStudents(body, classes) {
         const head = el('div', 'sthead'); head.appendChild(el('b', 'stname', e.name)); head.appendChild(el('span', 'note', 'No. ' + (e.no || '—') + (sections(e).length ? ' · ' + sections(e).join(', ') : '')));
         const big = el('div', 'stavg'); big.appendChild(el('b', '', f1(e.avg))); big.appendChild(el('span', '', 'average of ' + e.items.length + ' subject' + (e.items.length > 1 ? 's' : '')));
         detail.appendChild(head); detail.appendChild(big);
-        detail.appendChild(table(['Subject', 'Teacher', 'Grades', 'Score', 'Result'], e.items.map(i => ({ cls: i.s.passed === false ? 'r-fail' : '', cells: [i.c.subject || i.c.key, cleanTeacher(i.c.teacher), i.s.per.map((p, k) => (i.c.format === 'SHS' ? 'T' + (k + 1) : ['P', 'M', 'PF', 'F'][k]) + ' ' + (p.v === null ? '—' : f1(p.v))).join('  '), f1(i.s.score), i.s.passed === false ? chip('Failing', 'bad') : i.s.passed ? chip('Passing', 'ok') : chip('In progress', '')] }))));
+        const allSHS = e.items.every(i => i.c.format === 'SHS'), nP = allSHS ? 3 : 4;
+        const pHead = allSHS ? ['Term 1', 'Term 2', 'Term 3'] : e.items.some(i => i.c.format === 'SHS') ? ['P1', 'P2', 'P3', 'P4'] : ['Prelims', 'Midterm', 'Pre-Fin.', 'Finals'];
+        const subjCell = i => { const d = el('div'); d.appendChild(el('b', 'subjname', i.c.subject || i.c.key)); const t = cleanTeacher(i.c.teacher); if (t) d.appendChild(el('span', 'subjteacher', t)); return d; };
+        const pCell = (i, k) => { const p = i.s.per[k]; if (!p) return '—'; const bad = p.v !== null && (i.c.format === 'SHS' ? p.v < rules.passSHS : (p.e !== null && p.e > rules.passEqv)); const d = el('span', bad ? 'cfail' : '', p.v === null ? '—' : f1(p.v)); if (p.e !== null) d.title = 'Equivalent ' + p.e; return d; };
+        detail.appendChild(table(['Subject / teacher'].concat(pHead.slice(0, nP), ['Score', 'Result']), e.items.map(i => ({ cls: i.s.passed === false ? 'r-fail' : '', cells: [subjCell(i)].concat(Array.from({ length: nP }, (_, k) => pCell(i, k)), [el('b', '', f1(i.s.score)), i.s.passed === false ? chip('Failing', 'bad') : i.s.passed ? chip('Passing', 'ok') : chip('In progress', '')]) })), 'gradetbl'));
         if (e.idFlags.length || e.ids.length > 1 || e.names.length > 1) {
             const box = el('div', 'idbox'); box.appendChild(el('b', '', 'How these records were matched'));
             if (e.ids.length > 1) box.appendChild(el('p', '', 'Student numbers seen: ' + e.ids.map(x => x.id + ' (' + x.rows + ' record' + (x.rows > 1 ? 's' : '') + ')').join(', ') + '. Matched by name.'));
