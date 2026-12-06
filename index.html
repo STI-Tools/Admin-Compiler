@@ -78,6 +78,12 @@
     #dashBody.fit .kpis4 { grid-column:1 / -1; margin:0; }
     #dashBody.fit2 { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); grid-template-rows:auto repeat(2,minmax(14.5rem,1fr)); gap:.7rem; }
     #dashBody.fit2 .kpis4 { grid-column:1 / -1; margin:0; }
+    #dashBody.fit3 { display:grid; grid-template-columns:minmax(0,1.45fr) minmax(0,1fr); grid-template-rows:minmax(0,1fr); gap:.7rem; }
+    tr.sel { background:var(--soft) !important; } table.mini tbody tr { cursor:pointer; }
+    .sthead { display:flex; flex-direction:column; gap:.1rem; margin-bottom:.4rem; } .stname { font-size:1.15rem; }
+    .stavg { display:flex; align-items:baseline; gap:.5rem; margin-bottom:.5rem; } .stavg b { font-size:2.4rem; line-height:1; font-weight:700; color:var(--link); } .stavg span { color:var(--muted); font-size:.85rem; }
+    .idbox { margin-top:.6rem; padding:.55rem .7rem; border:1px solid var(--warn-bd); background:var(--warn-bg); border-radius:.7rem; font-size:.82rem; } .idbox p { margin:.25rem 0 0; } .warnline { color:var(--bad); }
+    .wherecell { font-size:.78rem; color:var(--muted); line-height:1.35; max-width:34rem; } .acts { display:flex; gap:.35rem; flex-wrap:wrap; }
     .row2 { display:flex; gap:.6rem; align-items:center; flex-wrap:wrap; }
     .kpis { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:.7rem; }
     .kpi { border:1px solid var(--line); background:var(--card); border-radius:.8rem; padding:.6rem .9rem; display:flex; flex-direction:column; }
@@ -112,7 +118,7 @@
     details.rules { position:relative; } details.rules summary { cursor:pointer; font-size:.8rem; font-weight:600; }
     .rulesbox { position:absolute; right:0; top:1.8rem; z-index:5; width:min(360px,90vw); max-height:60vh; overflow:auto; background:var(--card); border:1px solid var(--border); border-radius:.7rem; padding:.6rem; box-shadow:0 12px 30px rgb(0 0 0/.3); display:flex; flex-direction:column; gap:.4rem; }
     #rulesGrid { display:flex; flex-direction:column; gap:.3rem; } .rl { display:flex; justify-content:space-between; align-items:center; gap:.5rem; font-size:.76rem; } .rl input { width:5rem; }
-    @media (max-width:1100px) { #dashBody.fit2 { grid-template-columns:1fr; grid-template-rows:auto; grid-auto-rows:minmax(18rem,auto); } #dashBody.fit { grid-template-columns:repeat(2,minmax(0,1fr)); grid-template-rows:auto; grid-auto-rows:minmax(18rem,auto); } .kpis4 { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+    @media (max-width:1100px) { #dashBody.fit3 { grid-template-columns:1fr; grid-template-rows:auto; grid-auto-rows:minmax(20rem,auto); } #dashBody.fit2 { grid-template-columns:1fr; grid-template-rows:auto; grid-auto-rows:minmax(18rem,auto); } #dashBody.fit { grid-template-columns:repeat(2,minmax(0,1fr)); grid-template-rows:auto; grid-auto-rows:minmax(18rem,auto); } .kpis4 { grid-template-columns:repeat(2,minmax(0,1fr)); } }
     @media (max-width:640px) { #dashBody.fit { grid-template-columns:1fr; } .kpis4 { grid-template-columns:1fr; } }
     @media (max-width:860px) { .c-src, .c-sy { display:none; } .toolbar input[type=text] { width:7rem; } }
 </style>
@@ -171,7 +177,7 @@
         </div>
         <div class="pane hidden" id="dashView">
             <div class="toolbar">
-                <div class="seg" id="dashSeg"><button type="button" data-t="overview" class="on">Overview</button><button type="button" data-t="history">History</button><button type="button" data-t="classes">Classes</button><button type="button" data-t="watch">Watchlist</button><button type="button" data-t="honors">Honors &amp; promotion</button></div>
+                <div class="seg" id="dashSeg"><button type="button" data-t="overview" class="on">Overview</button><button type="button" data-t="history">History</button><button type="button" data-t="students">Students</button><button type="button" data-t="datacheck">Data check</button><button type="button" data-t="classes">Classes</button><button type="button" data-t="watch">Watchlist</button><button type="button" data-t="honors">Honors &amp; promotion</button></div>
                 <select id="histMode" class="hidden" title="What to compare the latest period with"><option value="prev">vs previous period</option><option value="lastyear">vs same term last year</option><option value="first">vs earliest on record</option></select>
                 <span class="grow"></span>
                 <details class="rules"><summary>⚙ Rules</summary><div class="rulesbox"><p class="note">Editable defaults. Confirm them against your grading policy. They are saved on this device.</p><div id="rulesGrid"></div><button type="button" class="btn sm" id="rulesReset">Reset to defaults</button></div></details>
@@ -712,7 +718,7 @@ function analyzeRecord(row) {
     const rec = row.rec, x = row.x, isSHS = rec.format === 'SHS';
     const m = k => { const i = x.metaHeaders.indexOf(k); return i < 0 ? '' : String(x.metaVals[i] || '').trim(); };
     const periods = isSHS ? ['TERM 1', 'TERM 2', 'TERM 3'] : ['PRELIMS', 'MIDTERM', 'PRE-FINALS', 'FINALS'];
-    const cls = { key: rec.classKey, path: row.path, format: isSHS ? 'SHS' : 'COLLEGE', section: m('Section'), subject: m('Subject'), teacher: m('Instructor'), campus: m(isSHS ? 'Campus' : 'Branch').replace(/\s*-\s*/g, '-'), sy: x.sy, term: x.term, periods: periods, students: [] };
+    const cls = { key: rec.classKey, path: row.path, format: isSHS ? 'SHS' : 'COLLEGE', ver: String(rec.updatedAt || ''), section: m('Section'), subject: m('Subject'), teacher: m('Instructor'), campus: m(isSHS ? 'Campus' : 'Branch').replace(/\s*-\s*/g, '-'), sy: x.sy, term: x.term, periods: periods, students: [] };
     x.students.forEach(s => {
         const v = s.vals;
         const per = periods.map(p => ({ p: p, v: num(v[p]), e: isSHS ? null : num(v[p + ' EQV']) }));
@@ -736,9 +742,8 @@ function scopeClasses(allPeriods) {
     return records.filter(r => { const f = r.rec.format === 'SHS' ? 'SHS' : 'COLLEGE'; return (!fmt || f === fmt) && (allPeriods || ((!$('fSY').value || r.x.sy === $('fSY').value) && (!$('fTerm').value || r.x.term === $('fTerm').value))); }).map(analyzeRecord);
 }
 function studentIndex(classes) {
-    const map = new Map();
-    classes.forEach(c => c.students.forEach(s => { let e = map.get(s.no); if (!e) { e = { no: s.no, name: s.name, items: [] }; map.set(s.no, e); } e.items.push({ c: c, s: s }); }));
-    return Array.from(map.values()).map(e => {
+    const R = resolveStudents(classes), byPath = new Map(classes.map(c => [c.path, c]));
+    return R.clusters.map(cl => ({ key: cl.key, no: cl.id, name: cl.name, ids: cl.ids, names: cl.names, idFlags: cl.flags, items: cl.refs.map(r => { const c = byPath.get(r.path); return { c: c, s: c.students[r.i] }; }) })).map(e => {
         e.fails = e.items.filter(i => i.s.passed === false);
         e.avg = mean(e.items.filter(i => i.s.score !== null).map(i => i.s.score));
         e.avgEqv = mean(e.items.filter(i => i.s.eqv !== null).map(i => i.s.eqv));
@@ -978,13 +983,231 @@ function viewHistory(body, classes) {
     body.appendChild(panel('Subject movement', st2, 'Shows whether a change is the subject getting harder or easier, across all teachers'));
 }
 
+// ====================== STUDENT IDENTITY (match students across class records / teachers) ======================
+// <identity>
+// Rule: the student number is checked first; names are then used to double-check it, to catch typo'd numbers and shared numbers.
+const normId = v => String(v === null || v === undefined ? '' : v).replace(/\D+/g, '');
+function parseName(raw) {
+    let s = String(raw || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase();
+    s = s.replace(/\bMA\.?(?=\s)/g, 'MARIA ').replace(/[^A-Z, ]+/g, ' ');           // "MA." = "MARIA"; drop punctuation
+    const clean = a => a.split(/\s+/).filter(t => t && !/^(JR|SR|II|III|IV)$/.test(t)), ci = s.indexOf(',');
+    const last = ci >= 0 ? clean(s.slice(0, ci)) : [], given = ci >= 0 ? clean(s.slice(ci + 1)) : clean(s);
+    return { raw: String(raw || '').trim(), comma: ci >= 0, last: last, given: given, all: last.concat(given), key: last.concat(given).slice().sort().join(' ') };
+}
+function lev(a, b, max) {
+    if (a === b) return 0; if (Math.abs(a.length - b.length) > max) return max + 1;
+    let prev = []; for (let j = 0; j <= b.length; j++) prev[j] = j;
+    for (let i = 1; i <= a.length; i++) {
+        const cur = [i]; let rmin = i;
+        for (let j = 1; j <= b.length; j++) { const v = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); cur[j] = v; if (v < rmin) rmin = v; }
+        if (rmin > max) return max + 1; prev = cur;
+    }
+    return prev[b.length];
+}
+const tolFor = L => L >= 9 ? 2 : L >= 5 ? 1 : 0;
+const tokEq = (a, b) => { if (a === b) return true; if (a.length === 1 || b.length === 1) return a[0] === b[0]; const t = tolFor(Math.max(a.length, b.length)); return t > 0 && lev(a, b, t) <= t; };
+const strEq = (a, b) => a === b || (Math.min(a.length, b.length) >= 5 && lev(a, b, tolFor(Math.max(a.length, b.length))) <= tolFor(Math.max(a.length, b.length)));
+// -> 'exact' | 'strong' | 'weak' | 'none'
+function nameMatch(A, B) {
+    if (!A.all.length || !B.all.length) return 'none';
+    if (A.key === B.key) return 'exact';
+    const both = A.comma && B.comma, ga = A.comma ? A.given : A.all, gb = B.comma ? B.given : B.all;
+    const sh = ga.length <= gb.length ? ga : gb, lg = ga.length <= gb.length ? gb : ga, used = new Set(); let m = 0;
+    sh.forEach(t => { const k = lg.findIndex((u, i) => !used.has(i) && tokEq(t, u)); if (k >= 0) { used.add(k); m++; } });
+    const cover = sh.length ? m / sh.length : 0;
+    if (both) {
+        if (!strEq(A.last.join(''), B.last.join(''))) return 'none';                 // surname (DELA CRUZ = DELACRUZ) must agree
+        const f1 = A.given[0] || '', f2 = B.given[0] || '';
+        if (f1 && f2 && f1.length > 1 && f2.length > 1 && tokEq(f1, f2) && cover === 1) return 'strong';   // every given name of the shorter spelling must be found in the longer one
+        return cover > 0 ? 'weak' : 'none';
+    }
+    const total = A.all.length <= B.all.length ? A.all : B.all, other = A.all.length <= B.all.length ? B.all : A.all, u2 = new Set(); let mm = 0;   // one side has no comma: order unknown
+    total.forEach(t => { const k = other.findIndex((u, i) => !u2.has(i) && tokEq(t, u)); if (k >= 0) { u2.add(k); mm++; } });
+    return mm >= 2 && mm / total.length >= .75 ? 'strong' : mm >= 2 ? 'weak' : 'none';
+}
+// Same student NUMBER on both rows: only a clearly different surname (or no shared tokens) means a different person
+function sameWhenIdEqual(A, B) { if (nameMatch(A, B) !== 'none') return true; if (A.comma && B.comma) return strEq(A.last.join(''), B.last.join('')); return false; }
+// Damerau-style distance between two student numbers (a swapped pair of digits counts as 1); null = can't compare
+function idDistance(a, b) {
+    if (!a || !b || a.length < 6 || b.length < 6) return null; if (a === b) return 0; if (Math.abs(a.length - b.length) > 3) return 9;
+    const d = []; for (let i = 0; i <= a.length; i++) { d[i] = [i]; } for (let j = 0; j <= b.length; j++) d[0][j] = j;
+    for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++) {
+        const c = a[i - 1] === b[j - 1] ? 0 : 1; d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + c);
+        if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) d[i][j] = Math.min(d[i][j], d[i - 2][j - 2] + 1);
+    }
+    return d[a.length][b.length];
+}
+function h32(str) { let h = 2166136261; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36); }
+const pairKey = (a, b) => a < b ? a + '~' + b : b + '~' + a;
+function clusterStudents(classes, fix) {
+    fix = fix || { merge: [], separate: [] };
+    const mergeSet = new Set(fix.merge), sepSet = new Set(fix.separate);
+    const rows = [];
+    classes.forEach(c => c.students.forEach((s, i) => rows.push({ path: c.path, i: i, id: normId(s.no), pn: parseName(s.name), raw: String(s.name || '').trim(), section: String(c.section || '').toLowerCase().replace(/\s+/g, ''), teacher: c.teacher || '', label: c.subject || c.key })));
+    // 1) group by student number (no usable number -> group by exact name)
+    const groups = new Map();
+    rows.forEach(r => { const k = r.id.length >= 5 ? 'id:' + r.id : 'nm:' + r.pn.key; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(r); });
+    const nodes = [], shared = [];
+    const repName = rs => { const cnt = new Map(); rs.forEach(r => cnt.set(r.raw, (cnt.get(r.raw) || 0) + 1)); return parseName(Array.from(cnt.entries()).sort((a, b) => b[1] - a[1] || b[0].split(' ').length - a[0].split(' ').length || (b[0].indexOf(',') >= 0) - (a[0].indexOf(',') >= 0))[0][0]); };
+    const mk = (rs, id) => { const pn = repName(rs); return { rows: rs, id: id, pn: pn, sections: new Set(rs.map(r => r.section).filter(Boolean)), key: h32(id + '|' + pn.key), shared: false }; };
+    groups.forEach((g, k) => {
+        const isId = k.indexOf('id:') === 0, uniq = new Map();
+        g.forEach(r => { if (!uniq.has(r.pn.key)) uniq.set(r.pn.key, []); uniq.get(r.pn.key).push(r); });
+        const keys = Array.from(uniq.keys()), par = keys.map((_, i) => i), find = x => par[x] === x ? x : (par[x] = find(par[x]));
+        for (let a = 0; a < keys.length; a++) for (let b = a + 1; b < keys.length; b++) if (sameWhenIdEqual(uniq.get(keys[a])[0].pn, uniq.get(keys[b])[0].pn)) par[find(a)] = find(b);
+        const sub = new Map(); keys.forEach((kk, i) => { const r = find(i); if (!sub.has(r)) sub.set(r, []); sub.get(r).push.apply(sub.get(r), uniq.get(kk)); });
+        const parts = Array.from(sub.values()), ns = parts.map(rs => mk(rs, isId ? k.slice(3) : ''));
+        if (parts.length > 1 && isId) { ns.forEach(n => { n.shared = true; }); shared.push({ id: k.slice(3), nodes: ns }); }   // one number, different people
+        ns.forEach(n => nodes.push(n));
+    });
+    // 2) double-check across numbers using names (typo'd or wrong numbers)
+    const par = nodes.map((_, i) => i), find = x => par[x] === x ? x : (par[x] = find(par[x]));
+    const evalPair = (A, B) => {
+        const kk = pairKey(A.key, B.key);
+        if (sepSet.has(kk)) return null; if (mergeSet.has(kk)) return { action: 'merge', reason: 'merged by you' };
+        const nm = nameMatch(A.pn, B.pn); if (nm === 'none') return null;
+        const d = idDistance(A.id, B.id), sameSec = Array.from(A.sections).some(x => B.sections.has(x));
+        if (nm === 'exact' || nm === 'strong') {
+            if (d === null) return { action: 'merge', reason: 'a number is missing, names match' };
+            if (d <= 2) return { action: 'merge', reason: 'numbers differ by ' + d + ' digit' + (d > 1 ? 's' : '') + ', names match' };
+            if (sameSec) return { action: 'merge', reason: 'same section and same name' };
+            return { action: 'review', reason: 'same name, very different numbers, different sections' };
+        }
+        if (nm === 'weak' && d !== null && d <= 1) return { action: 'review', reason: 'similar name and nearly identical number' };
+        return null;
+    };
+    const freq = new Map(), tok = n => new Set(n.pn.all.filter(t => t.length >= 3));
+    nodes.forEach(n => tok(n).forEach(t => freq.set(t, (freq.get(t) || 0) + 1)));
+    const buckets = new Map(), add = (k, i) => { if (!buckets.has(k)) buckets.set(k, []); buckets.get(k).push(i); };
+    nodes.forEach((n, i) => { tok(n).forEach(t => { if (freq.get(t) <= 150) add('t:' + t, i); }); if (n.id.length >= 6) { add('p:' + n.id.slice(0, 6), i); add('s:' + n.id.slice(-6), i); } });
+    const seen = new Set(), pending = [];
+    buckets.forEach(list => { for (let x = 0; x < list.length; x++) for (let y = x + 1; y < list.length; y++) {
+        const a = list[x], b = list[y], kk = a < b ? a + '_' + b : b + '_' + a; if (seen.has(kk)) continue; seen.add(kk);
+        const r = evalPair(nodes[a], nodes[b]); if (!r) continue;
+        if (r.action === 'merge') par[find(a)] = find(b); else pending.push({ a: a, b: b, reason: r.reason });
+    } });
+    // 3) assemble students
+    const byRoot = new Map(); nodes.forEach((n, i) => { const r = find(i); if (!byRoot.has(r)) byRoot.set(r, []); byRoot.get(r).push(i); });
+    const nodeCluster = new Map(), clusters = [], issues = [];
+    const where = (n, max) => n.rows.slice(0, max || 5).map(r => ({ cls: r.label, teacher: r.teacher, id: n.id || '(none)', name: r.raw }));
+    byRoot.forEach(idxs => {
+        const ns = idxs.map(i => nodes[i]).sort((a, b) => b.rows.length - a.rows.length), prim = ns[0], refs = [], seenPath = new Set(); let dupes = 0;
+        [].concat.apply([], ns.map(n => n.rows)).sort((x, y) => x.path < y.path ? -1 : x.path > y.path ? 1 : x.i - y.i).forEach(r => { if (seenPath.has(r.path)) { dupes++; return; } seenPath.add(r.path); refs.push({ path: r.path, i: r.i }); });
+        const names = Array.from(new Set([].concat.apply([], ns.map(n => n.rows.map(r => r.raw))))), flags = [];
+        const cl = { key: prim.key, id: prim.id || (ns.find(n => n.id) || {}).id || '', name: prim.pn.raw, ids: ns.map(n => ({ id: n.id || '(none)', rows: n.rows.length })), names: names, refs: refs, flags: flags };
+        if (ns.length > 1) { flags.push({ t: 'id', text: 'Numbers differ across class records: ' + ns.map(n => (n.id || '(none)') + ' ×' + n.rows.length).join(', ') });
+            ns.slice(1).forEach(n => issues.push({ type: 'idmismatch', aKey: prim.key, bKey: n.key, name: prim.pn.raw, idA: prim.id || '(none)', idB: n.id || '(none)', where: where(n), reason: (evalPair(prim, n) || { reason: 'matched by name' }).reason })); }
+        if (dupes) flags.push({ t: 'dup', text: 'Listed twice in the same class record (' + dupes + ')' });
+        if (ns.some(n => n.shared)) flags.push({ t: 'shared', text: 'Student number is also used by a different student' });
+        ns.forEach(n => nodeCluster.set(n, cl)); clusters.push(cl);
+    });
+    shared.forEach(sh => issues.push({ type: 'shared', id: sh.id, names: sh.nodes.map(n => n.pn.raw), where: [].concat.apply([], sh.nodes.map(n => where(n, 3))) }));
+    pending.forEach(p => {
+        const A = nodes[p.a], B = nodes[p.b], ca = nodeCluster.get(A), cb = nodeCluster.get(B); if (ca === cb) return;
+        issues.push({ type: 'review', aKey: A.key, bKey: B.key, reason: p.reason, a: { name: A.pn.raw, id: A.id || '(none)', where: where(A, 3) }, b: { name: B.pn.raw, id: B.id || '(none)', where: where(B, 3) } });
+        ca.flags.push({ t: 'review', text: 'Possible duplicate of ' + B.pn.raw + ' (' + (B.id || 'no number') + ')' }); cb.flags.push({ t: 'review', text: 'Possible duplicate of ' + A.pn.raw + ' (' + (A.id || 'no number') + ')' });
+    });
+    return { clusters: clusters, issues: issues };
+}
+// </identity>
+
+
+// ---- cache: matching is only redone when the data or your manual decisions change ----
+const FIX_KEY = 'compiler_idfix';   // hashed pair keys only (no names or numbers are stored)
+let idFix = { merge: [], separate: [] };
+try { const f = JSON.parse(localStorage.getItem(FIX_KEY) || '{}'); idFix.merge = f.merge || []; idFix.separate = f.separate || []; } catch (e) {}
+const saveFix = () => { try { localStorage.setItem(FIX_KEY, JSON.stringify(idFix)); } catch (e) {} };
+let idCache = { sig: '', data: null };
+function resolveStudents(classes) {
+    const sig = classes.map(c => c.path + ':' + c.students.length + ':' + (c.ver || '')).join('|') + '#' + idFix.merge.join(',') + '#' + idFix.separate.join(',');
+    if (idCache.sig !== sig) idCache = { sig: sig, data: clusterStudents(classes, idFix) };
+    return idCache.data;
+}
+function saveBlob(blob, name) {
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
+    document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
+}
+
+// ---- Students: one row per real student, averaged over every class record / teacher ----
+let stuSel = '', stuQ = '', stuFilter = 'all', stuSort = 'name';
+function viewStudents(body, classes) {
+    const list = studentIndex(classes), byKey = new Map(list.map(e => [e.key, e]));
+    const left = el('div', 'dpanel'), right = el('div', 'dpanel');
+    left.appendChild(el('h3', '', 'Student averages'));
+    const nPer = new Set(classes.map(c => (c.sy || '') + '|' + (c.format === 'SHS' ? '' : c.term))).size;
+    left.appendChild(el('p', 'note', list.length.toLocaleString() + ' students · average = mean of the student’s subject grades across all class records and teachers in scope' + (nPer > 1 ? ' · ' + nPer + ' periods are in scope: pick a school year and term above to average a single period' : '')));
+    const ctl = el('div', 'row2'), q = el('input'); q.type = 'text'; q.placeholder = 'Search name or number…'; q.value = stuQ; q.style.minWidth = '11rem'; q.style.flex = '1';
+    const mkSel = (opts, val) => { const s = el('select'); opts.forEach(o => { const op = el('option', '', o[1]); op.value = o[0]; s.appendChild(op); }); s.value = val; return s; };
+    const fs = mkSel([['all', 'All students'], ['fail', 'Failing a subject'], ['check', 'Needs ID / name check']], stuFilter);
+    const ss = mkSel([['name', 'Sort: name'], ['avgd', 'Average, high → low'], ['avga', 'Average, low → high'], ['fails', 'Most failing']], stuSort);
+    const ex = el('button', 'btn sm', '⬇ Export'); ctl.appendChild(q); ctl.appendChild(fs); ctl.appendChild(ss); ctl.appendChild(ex); left.appendChild(ctl);
+    const holder = el('div', 'dpb'); left.appendChild(holder);
+    right.appendChild(el('h3', '', 'Student detail')); const detail = el('div', 'dpb'); right.appendChild(detail);
+    const sections = e => Array.from(new Set(e.items.map(i => i.c.section).filter(Boolean)));
+    let shown = [];
+    const showDetail = e => {
+        detail.innerHTML = '';
+        if (!e) { detail.appendChild(el('p', 'note', 'Select a student to see every subject, teacher and grade, and how the records were matched.')); return; }
+        const head = el('div', 'sthead'); head.appendChild(el('b', 'stname', e.name)); head.appendChild(el('span', 'note', 'No. ' + (e.no || '—') + (sections(e).length ? ' · ' + sections(e).join(', ') : '')));
+        const big = el('div', 'stavg'); big.appendChild(el('b', '', f1(e.avg))); big.appendChild(el('span', '', 'average of ' + e.items.length + ' subject' + (e.items.length > 1 ? 's' : '')));
+        detail.appendChild(head); detail.appendChild(big);
+        detail.appendChild(table(['Subject', 'Teacher', 'Grades', 'Score', 'Result'], e.items.map(i => ({ cls: i.s.passed === false ? 'r-fail' : '', cells: [i.c.subject || i.c.key, cleanTeacher(i.c.teacher), i.s.per.map((p, k) => (i.c.format === 'SHS' ? 'T' + (k + 1) : ['P', 'M', 'PF', 'F'][k]) + ' ' + (p.v === null ? '—' : f1(p.v))).join('  '), f1(i.s.score), i.s.passed === false ? chip('Failing', 'bad') : i.s.passed ? chip('Passing', 'ok') : chip('In progress', '')] }))));
+        if (e.idFlags.length || e.ids.length > 1 || e.names.length > 1) {
+            const box = el('div', 'idbox'); box.appendChild(el('b', '', 'How these records were matched'));
+            if (e.ids.length > 1) box.appendChild(el('p', '', 'Student numbers seen: ' + e.ids.map(x => x.id + ' (' + x.rows + ' record' + (x.rows > 1 ? 's' : '') + ')').join(', ') + '. Matched by name.'));
+            if (e.names.length > 1) box.appendChild(el('p', '', 'Spellings seen: ' + e.names.join(' · ')));
+            e.idFlags.filter(f => f.t !== 'id').forEach(f => box.appendChild(el('p', 'warnline', '⚠ ' + f.text)));
+            detail.appendChild(box);
+        }
+    };
+    const draw = () => {
+        const qq = stuQ.trim().toLowerCase();
+        const words = qq.split(/[\s,]+/).filter(Boolean);
+        shown = list.filter(e => (!words.length || (hay => words.every(w => hay.includes(w)))((e.name + ' ' + e.ids.map(x => x.id).join(' ') + ' ' + e.names.join(' ')).toLowerCase())) && (stuFilter === 'all' || (stuFilter === 'fail' && e.fails.length) || (stuFilter === 'check' && e.idFlags.length)));
+        const cmp = { name: (a, b) => a.name.localeCompare(b.name), avgd: (a, b) => (b.avg === null) - (a.avg === null) || b.avg - a.avg, avga: (a, b) => (a.avg === null) - (b.avg === null) || a.avg - b.avg, fails: (a, b) => b.fails.length - a.fails.length || a.name.localeCompare(b.name) }[stuSort];
+        shown.sort(cmp); holder.innerHTML = '';
+        const t = table(['Student', 'No.', 'Subj.', 'Average', 'Failing', 'Check'], shown.map(e => ({ cells: [e.name, e.no, e.items.length, f1(e.avg), e.fails.length || '—', e.idFlags.length ? chip('⚠ ' + (e.idFlags[0].t === 'id' ? 'ID' : e.idFlags[0].t === 'review' ? 'Review' : e.idFlags[0].t === 'shared' ? 'Shared ID' : 'Dup'), 'warn') : '']  })));
+        holder.appendChild(t);
+        const trs = t.children[0] && t.children[0].children[1] ? t.children[0].children[1].children : [];
+        for (let i = 0; i < trs.length; i++) { const e = shown[i]; if (e.key === stuSel) trs[i].className = (trs[i].className || '') + ' sel'; trs[i].onclick = () => { stuSel = e.key; for (let k = 0; k < trs.length; k++) trs[k].className = (trs[k].className || '').replace(/\bsel\b/g, '').trim(); trs[i].className += ' sel'; showDetail(e); }; }
+        if (!shown.length) holder.appendChild(el('p', 'note', 'No students match.'));
+    };
+    q.oninput = () => { stuQ = q.value; draw(); }; fs.onchange = () => { stuFilter = fs.value; draw(); }; ss.onchange = () => { stuSort = ss.value; draw(); };
+    ex.onclick = async () => {
+        const rows = (shown.length ? shown : list).map(e => [asId(e.no), e.name, sections(e).join(', '), e.items.length, e.avg === null ? '' : Math.round(e.avg * 100) / 100, e.fails.length, e.provisional ? 'In progress' : (e.fails.length ? 'Has failing subject' : 'Passing all')]);
+        const blob = await buildXlsx([{ name: 'Student Averages', header: ['Student ID', 'Student Name', 'Section', 'Subjects', 'Average', 'Failing', 'Status'], rows: rows, widths: [13.14, 38.43, 22.43, 10, 11, 10, 20], aligns: ['c', 'c', 'c', 'c', 'c', 'c', 'c'] }]);
+        const d = new Date(), p = n => String(n).padStart(2, '0'); saveBlob(blob, 'Student_Averages_' + d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + '.xlsx');
+    };
+    body.appendChild(left); body.appendChild(right); draw(); showDetail(byKey.get(stuSel) || null);
+}
+
+// ---- Data check: where student numbers / names disagree between class records ----
+function viewDataCheck(body, classes) {
+    const R = resolveStudents(classes), issues = R.issues;
+    const bar = el('div', 'row2'), nFix = idFix.merge.length + idFix.separate.length;
+    const count = t => issues.filter(i => i.type === t).length;
+    bar.appendChild(el('span', 'note', issues.length + ' item(s): ' + count('idmismatch') + ' mismatched number(s) merged by name · ' + count('review') + ' possible duplicate(s) to review · ' + count('shared') + ' number(s) shared by different students. Matching uses the student number first, then confirms with the name.'));
+    if (nFix) { const rb = el('button', 'btn sm', 'Reset my ' + nFix + ' decision(s)'); rb.onclick = () => { idFix = { merge: [], separate: [] }; saveFix(); renderDash(); }; bar.appendChild(rb); }
+    body.appendChild(bar);
+    const wh = ws => { const d = el('div', 'wherecell'); ws.forEach(w => d.appendChild(el('div', '', w.cls + ' · ' + cleanTeacher(w.teacher) + (w.id ? ' → ' + w.id : '')))); return d; };
+    const act = (label, fn, cls) => { const b = el('button', 'btn sm ' + (cls || ''), label); b.onclick = fn; return b; };
+    const order = { review: 0, shared: 1, idmismatch: 2 };
+    const rows = issues.slice().sort((a, b) => order[a.type] - order[b.type]).map(i => {
+        if (i.type === 'idmismatch') { const c = el('div', 'acts'); c.appendChild(act('Not the same student', () => { idFix.separate.push(pairKey(i.aKey, i.bKey)); saveFix(); renderDash(); })); return { cells: [chip('Number mismatch, merged', 'warn'), i.name, i.idA + '  vs  ' + i.idB, wh(i.where), c] }; }
+        if (i.type === 'review') { const c = el('div', 'acts'); c.appendChild(act('Same student', () => { idFix.merge.push(pairKey(i.aKey, i.bKey)); saveFix(); renderDash(); }, 'primary')); c.appendChild(act('Different', () => { idFix.separate.push(pairKey(i.aKey, i.bKey)); saveFix(); renderDash(); })); return { cells: [chip('Possible duplicate', 'bad'), i.a.name + '  /  ' + i.b.name, i.a.id + '  vs  ' + i.b.id, wh(i.a.where.concat(i.b.where)), c] }; }
+        return { cells: [chip('Number shared', 'bad'), i.names.join('  /  '), i.id, wh(i.where), 'Ask the teachers to correct the number'] };
+    });
+    if (!rows.length) { body.appendChild(el('p', 'note', 'Everything lines up: no mismatched numbers, no possible duplicates.')); return; }
+    body.appendChild(table(['Issue', 'Student', 'Numbers', 'Entered in (class · teacher → number used)', 'What to do'], rows));
+}
+
 function renderDash() {
     syncDashChrome(true);
     const body = $('dashBody'); body.innerHTML = '';
     const classes = scopeClasses(dashTab === 'history');
     if (!classes.length) { body.appendChild(el('p', 'note', 'No records in this scope. Change the filters above.')); return; }
-    body.className = dashTab === 'overview' ? 'fit' : dashTab === 'history' ? 'fit2' : 'flexcol';
-    ({ overview: viewOverview, history: viewHistory, classes: viewClasses, watch: viewWatch, honors: viewHonors })[dashTab](body, classes);
+    body.className = dashTab === 'overview' ? 'fit' : dashTab === 'history' ? 'fit2' : dashTab === 'students' ? 'fit3' : 'flexcol';
+    ({ overview: viewOverview, history: viewHistory, students: viewStudents, datacheck: viewDataCheck, classes: viewClasses, watch: viewWatch, honors: viewHonors })[dashTab](body, classes);
     Array.from(body.children).forEach(c => { if (/minitable/.test(c.className)) c.className += ' grow'; });   // top-level tables fill the screen and scroll inside
 }
 function syncDashChrome(show) {   // history ignores the school-year / term filters (it compares periods itself)
