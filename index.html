@@ -420,7 +420,7 @@ function dedupeRecords() {   // same class + campus + school year (+ semester fo
     });
     records = Array.from(best.values());
 }
-function redraw() { dedupeRecords(); sortRows(); buildFilters(); applyFilterSelection(); renderTable(); }
+function redraw() { dedupeRecords(); buildTeacherMap(records); sortRows(); buildFilters(); applyFilterSelection(); renderTable(); }
 
 // Downloads individual record files (4 at a time). Used for the no-snapshot fallback and for records newer than the snapshot.
 async function fetchRecordFiles(files, label) {
@@ -568,7 +568,7 @@ function renderTable() {
         cb.onclick = ev => { ev.stopPropagation(); toggle(cb.checked); };
         tr.onclick = () => toggle(!r.selected);
         const cc = td('cls'); const b = document.createElement('b'); b.textContent = r.rec.classKey; const sm = document.createElement('small'); sm.textContent = r.rec.fileName || r.path; sm.title = r.rec.fileName || r.path; cc.appendChild(b); cc.appendChild(sm);
-        const tn = (r.x.metaVals[r.x.metaHeaders.indexOf('Instructor')] || '').trim(); td('nw', tn || '—', tn);
+        const tn = canonTeacher((r.x.metaVals[r.x.metaHeaders.indexOf('Instructor')] || '').trim()); td('nw', tn || '—', tn);
         const cf = td('nw'); const bd = document.createElement('span'); bd.className = 'badge ' + (r.rec.format === 'SHS' ? 'b-shs' : 'b-col'); bd.textContent = r.rec.format === 'SHS' ? 'SHS' : 'Tertiary'; cf.appendChild(bd);
         td('nw c-sy', r.x.sy || '—'); td('nw', r.x.term);
         td('nw num', String(r.x.students.length || r.rec.studentCount || 0));
@@ -718,7 +718,7 @@ function templateRows(rows, isSHS) {
     const out = [], labels = isSHS ? ['TERM 1', 'TERM 2', 'TERM 3'] : ['PRELIMS', 'MIDTERM', 'PRE-FINALS', 'FINALS'];
     rows.forEach(r => {
         const x = r.x, m = k => { const i = x.metaHeaders.indexOf(k); return i < 0 ? '' : String(x.metaVals[i] || '').trim(); };
-        const campus = cleanCampus(m(isSHS ? 'Campus' : 'Branch')), section = m('Section'), teacher = cleanTeacher(m('Instructor')), code = m('Code'), subject = m('Subject') || r.rec.classKey, classNo = isSHS ? '' : asId(m('Class No.'));
+        const campus = cleanCampus(m(isSHS ? 'Campus' : 'Branch')), section = m('Section'), teacher = canonTeacher(m('Instructor')), code = m('Code'), subject = m('Subject') || r.rec.classKey, classNo = isSHS ? '' : asId(m('Class No.'));
         x.students.forEach(st => {
             const g = l => { const v = num(st.vals[l]); return v === null ? '' : Math.round(v * 100) / 100; };   // ungraded stays blank
             out.push({ k: [section, st.name, subject], cells: [campus, asId(st.no), st.name, section, teacher, code, subject, classNo].concat(labels.map(g), [g('FINAL GRADE')]) });
@@ -889,7 +889,7 @@ function analyzeRecord(row) {
     const rec = row.rec, x = row.x, isSHS = rec.format === 'SHS';
     const m = k => { const i = x.metaHeaders.indexOf(k); return i < 0 ? '' : String(x.metaVals[i] || '').trim(); };
     const periods = isSHS ? ['TERM 1', 'TERM 2', 'TERM 3'] : ['PRELIMS', 'MIDTERM', 'PRE-FINALS', 'FINALS'];
-    const cls = { key: rec.classKey, path: row.path, format: isSHS ? 'SHS' : 'COLLEGE', ver: String(rec.updatedAt || ''), code: m('Code'), section: m('Section'), subject: m('Subject'), teacher: m('Instructor'), campus: m(isSHS ? 'Campus' : 'Branch').replace(/\s*-\s*/g, '-'), sy: x.sy, term: x.term, periods: periods, students: [] };
+    const cls = { key: rec.classKey, path: row.path, format: isSHS ? 'SHS' : 'COLLEGE', ver: String(rec.updatedAt || ''), code: m('Code'), section: m('Section'), subject: m('Subject'), teacher: canonTeacher(m('Instructor')), campus: m(isSHS ? 'Campus' : 'Branch').replace(/\s*-\s*/g, '-'), sy: x.sy, term: x.term, periods: periods, students: [] };
     x.students.forEach(s => {
         const v = s.vals;
         const per = periods.map(p => ({ p: p, v: num(v[p]), e: isSHS ? null : num(v[p + ' EQV']) }));
@@ -1290,7 +1290,7 @@ try { const f = JSON.parse(localStorage.getItem(FIX_KEY) || '{}'); idFix.merge =
 const saveFix = () => { try { localStorage.setItem(FIX_KEY, JSON.stringify(idFix)); } catch (e) {} };
 let idCache = { sig: '', data: null };
 function resolveStudents(classes) {
-    const sig = classes.map(c => c.path + ':' + c.students.length + ':' + (c.ver || '')).join('|') + '#' + idFix.merge.join(',') + '#' + idFix.separate.join(',');
+    const sig = classes.map(c => c.path + ':' + c.students.length + ':' + (c.ver || '')).join('|') + '#' + idFix.merge.join(',') + '#' + idFix.separate.join(',') + '#t' + teacherVer;
     if (idCache.sig !== sig) idCache = { sig: sig, data: clusterStudents(classes, idFix) };
     return idCache.data;
 }
@@ -1358,11 +1358,11 @@ function viewStudents(body, classes) {
 
 // ---- Data check: where student numbers / names disagree between class records ----
 function viewDataCheck(body, classes) {
-    const R = resolveStudents(classes), issues = R.issues;
-    const bar = el('div', 'row2'), nFix = idFix.merge.length + idFix.separate.length;
+    const R = resolveStudents(classes), issues = R.issues, tMerged = [].concat.apply([], teacherInfo.map(t => t.members.filter(m => m !== t.rep).map(m => ({ canon: t.name, m: m }))));
+    const bar = el('div', 'row2'), nFix = idFix.merge.length + idFix.separate.length + tFix.separate.length;
     const count = t => issues.filter(i => i.type === t).length;
-    bar.appendChild(el('span', 'note', issues.length + ' item(s): ' + count('idmismatch') + ' mismatched number(s) merged by name · ' + count('review') + ' possible duplicate(s) to review · ' + count('shared') + ' number(s) shared by different students. Matching uses the student number first, then confirms with the name.'));
-    if (nFix) { const rb = el('button', 'btn sm', 'Reset my ' + nFix + ' decision(s)'); rb.onclick = () => { idFix = { merge: [], separate: [] }; saveFix(); renderDash(); }; bar.appendChild(rb); }
+    bar.appendChild(el('span', 'note', (issues.length + tMerged.length) + ' item(s) · ' + tMerged.length + ' teacher name(s) merged: ' + count('idmismatch') + ' mismatched number(s) merged by name · ' + count('review') + ' possible duplicate(s) to review · ' + count('shared') + ' number(s) shared by different students. Matching uses the student number first, then confirms with the name.'));
+    if (nFix) { const rb = el('button', 'btn sm', 'Reset my ' + nFix + ' decision(s)'); rb.onclick = () => { idFix = { merge: [], separate: [] }; saveFix(); tFix = { separate: [] }; saveTFix(); buildTeacherMap(records); renderTable(); renderDash(); }; bar.appendChild(rb); }
     body.appendChild(bar);
     const wh = ws => { const d = el('div', 'wherecell'); ws.forEach(w => d.appendChild(el('div', '', w.cls + ' · ' + cleanTeacher(w.teacher) + (w.id ? ' → ' + w.id : '')))); return d; };
     const act = (label, fn, cls) => { const b = el('button', 'btn sm ' + (cls || ''), label); b.onclick = fn; return b; };
@@ -1372,9 +1372,50 @@ function viewDataCheck(body, classes) {
         if (i.type === 'review') { const c = el('div', 'acts'); c.appendChild(act('Same student', () => { idFix.merge.push(pairKey(i.aKey, i.bKey)); saveFix(); renderDash(); }, 'primary')); c.appendChild(act('Different', () => { idFix.separate.push(pairKey(i.aKey, i.bKey)); saveFix(); renderDash(); })); return { cells: [chip('Possible duplicate', 'bad'), i.a.name + '  /  ' + i.b.name, i.a.id + '  vs  ' + i.b.id, wh(i.a.where.concat(i.b.where)), c] }; }
         return { cells: [chip('Number shared', 'bad'), i.names.join('  /  '), i.id, wh(i.where), 'Ask the teachers to correct the number'] };
     });
-    if (!rows.length) { body.appendChild(el('p', 'note', 'Everything lines up: no mismatched numbers, no possible duplicates.')); return; }
-    body.appendChild(table(['Issue', 'Student', 'Numbers', 'Entered in (class · teacher → number used)', 'What to do'], rows));
+    tMerged.forEach(t => { const c = el('div', 'acts'); c.appendChild(act('Not the same person', () => { tFix.separate.push(t.m.key); saveTFix(); buildTeacherMap(records); renderTable(); renderDash(); })); rows.push({ cells: [chip('Teacher name merged', 'warn'), t.canon, t.m.raw, (t.m.n + ' class record' + (t.m.n > 1 ? 's' : '') + ': ') + t.m.where.join(', '), c] }); });
+    if (!rows.length) { body.appendChild(el('p', 'note', 'Everything lines up: no mismatched numbers, no possible duplicates, no teacher names to merge.')); return; }
+    body.appendChild(table(['Issue', 'Student / teacher', 'Numbers / name as typed', 'Entered in (class · teacher → number used)', 'What to do'], rows));
 }
+
+// ---- Teacher names: the same teacher is typed many ways across class records ("Van Beaufort L Garcia", "Van Beaufort Laurente Garcia",
+//      "GARCIA, VAN BEAUFORT L"). Names are merged when every word of the shorter spelling appears in the longer one (an initial matches a full name). ----
+// <teachers>
+const TFIX_KEY = 'compiler_tfix';   // hashed keys only
+let tFix = { separate: [] };
+try { const f = JSON.parse(localStorage.getItem(TFIX_KEY) || '{}'); tFix.separate = f.separate || []; } catch (e) {}
+const saveTFix = () => { try { localStorage.setItem(TFIX_KEY, JSON.stringify(tFix)); } catch (e) {} };
+let teacherMap = new Map(), teacherInfo = [], teacherVer = 0;
+function tTokens(raw) {
+    return String(raw || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/[^A-Z ,]+/g, ' ').replace(/,/g, ' ')
+        .split(/\s+/).filter(t => t && !/^(JR|SR|II|III|IV|MR|MS|MRS|DR|ENGR|PROF|ATTY)$/.test(t));
+}
+function tCompatible(a, b) {   // every word of the shorter name is found in the longer one (exact, or an initial of it); one-word names never merge
+    const s = a.length <= b.length ? a : b, l = a.length <= b.length ? b : a; if (s.length < 2) return false;
+    const used = new Set(); let m = 0;
+    s.forEach(t => { const k = l.findIndex((u, i) => !used.has(i) && (t === u || ((t.length === 1 || u.length === 1) && t[0] === u[0]))); if (k >= 0) { used.add(k); m++; } });
+    return m === s.length;
+}
+function buildTeacherMap(rows) {
+    const cnt = new Map();
+    rows.forEach(r => {
+        const i = r.x.metaHeaders.indexOf('Instructor'), raw = i < 0 ? '' : String(r.x.metaVals[i] || '').trim(); if (!raw) return;
+        if (!cnt.has(raw)) cnt.set(raw, { raw: raw, n: 0, where: [] }); const e = cnt.get(raw); e.n++; if (e.where.length < 4 && e.where.indexOf(r.rec.classKey) < 0) e.where.push(r.rec.classKey);
+    });
+    const vars = Array.from(cnt.values()).map(e => Object.assign(e, { tok: tTokens(e.raw), key: h32(e.raw) }));
+    const full = v => v.tok.filter(t => t.length > 1).length;
+    vars.sort((a, b) => full(b) - full(a) || b.tok.length - a.tok.length || b.n - a.n);   // most complete spelling first: it becomes the display name
+    const clusters = [];
+    vars.forEach(v => {
+        if (tFix.separate.indexOf(v.key) >= 0) { clusters.push({ rep: v, members: [v], locked: true }); return; }
+        const hits = clusters.filter(c => !c.locked && tCompatible(c.rep.tok, v.tok));   // compare with the most complete spelling only (no chains through initials)
+        if (hits.length === 1) hits[0].members.push(v); else clusters.push({ rep: v, members: [v], locked: false });   // ambiguous ("A Garcia") stays separate
+    });
+    teacherMap = new Map(); teacherInfo = [];
+    clusters.forEach(c => { const name = cleanTeacher(c.rep.raw); c.members.forEach(m => teacherMap.set(m.raw, name)); if (c.members.length > 1) teacherInfo.push({ name: name, rep: c.rep, members: c.members }); });
+    teacherVer++;
+}
+const canonTeacher = raw => teacherMap.get(String(raw || '').trim()) || cleanTeacher(raw);
+// </teachers>
 
 function renderDash() {
     syncDashChrome(true);
