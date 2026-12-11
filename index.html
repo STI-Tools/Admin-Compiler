@@ -85,6 +85,7 @@
     .idbox { margin-top:.6rem; padding:.55rem .7rem; border:1px solid var(--warn-bd); background:var(--warn-bg); border-radius:.7rem; font-size:.82rem; } .idbox p { margin:.25rem 0 0; } .warnline { color:var(--bad); }
     table.gradetbl th:not(:first-child), table.gradetbl td:not(:first-child) { text-align:center; white-space:nowrap; } table.gradetbl td:first-child { min-width:9rem; }
     .subjname { display:block; font-weight:600; } .subjteacher { display:block; font-size:.76rem; color:var(--muted); }
+    .ctxstack { display:flex; flex-direction:column; gap:.4rem; } .ctxmain { display:block; } .ctxline { display:block; font-size:.74rem; color:var(--muted); line-height:1.3; max-width:24rem; white-space:normal; }
     .wherecell { font-size:.78rem; color:var(--muted); line-height:1.35; max-width:34rem; } .acts { display:flex; gap:.35rem; flex-wrap:wrap; }
     .row2 { display:flex; gap:.6rem; align-items:center; flex-wrap:wrap; }
     .kpis { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:.7rem; }
@@ -296,11 +297,13 @@ function extractRecord(rec) {
     const out = extractCore(rec), isSHS = rec.format === 'SHS';
     const meta = trimMeta(rec.meta), ft = fileParts(rec.fileName);
     out.sy = normSY(pick(meta, ['SY', 'School Year'])) || (ft ? ft.sy : '');
-    let term = '';
-    if (isSHS) {
-        if (ft) term = 'Term ' + ft.n;
-        else for (let n = 3; n >= 1 && !term; n--) if (out.students.some(s => /^\d+(\.\d+)?$/.test(String(s.vals['TERM ' + n] == null ? '' : s.vals['TERM ' + n]).trim()))) term = 'Term ' + n;
-    } else term = normSem(pick(meta, ['Sem', 'Semester'])) || (ft ? normSem(String(ft.n)) : '');
+    let term = normTerm(pick(meta, ['Term', 'Trimester', 'Sem', 'Semester']), isSHS);   // "1st Sem" / "FIRST SEMESTER" / "Term Two" -> one label
+    if (!term) {
+        if (isSHS) {
+            if (ft) term = normTerm(String(ft.n), true);
+            else for (let n = 3; n >= 1 && !term; n--) if (out.students.some(s => /^\d+(\.\d+)?$/.test(String(s.vals['TERM ' + n] == null ? '' : s.vals['TERM ' + n]).trim()))) term = 'Term ' + n;
+        } else term = ft ? normTerm(String(ft.n), false) : '';
+    }
     out.term = term || 'Unspecified';
     const hs = out.metaHeaders;
     const iSY = hs.findIndex(h => h === 'SY' || h === 'School Year'); if (iSY >= 0 && !out.metaVals[iSY]) out.metaVals[iSY] = out.sy;
@@ -413,14 +416,14 @@ function dedupeRecords() {   // same class + campus + school year (+ semester fo
     const best = new Map();
     records.forEach(r => {
         const f = r.rec.format === 'SHS' ? 'SHS' : 'COLLEGE', ci = r.x.metaHeaders.indexOf(f === 'SHS' ? 'Campus' : 'Branch');
-        const campus = String(ci < 0 ? '' : r.x.metaVals[ci] || '').toLowerCase().replace(/\s*-\s*/g, '-').trim();
+        const campus = canonCampus(String(ci < 0 ? '' : r.x.metaVals[ci] || '')).toLowerCase();
         const key = [f, String(r.rec.classKey).toLowerCase(), campus, r.x.sy, f === 'COLLEGE' ? r.x.term : ''].join('|');
         const cur = best.get(key);
         if (!cur || String(r.rec.updatedAt || '') > String(cur.rec.updatedAt || '')) best.set(key, r);
     });
     records = Array.from(best.values());
 }
-function redraw() { dedupeRecords(); buildTeacherMap(records); sortRows(); buildFilters(); applyFilterSelection(); renderTable(); }
+function redraw() { buildCampusMap(records); buildSubjectMap(records); buildTeacherMap(records); dedupeRecords(); sortRows(); buildFilters(); applyFilterSelection(); renderTable(); }
 
 // Downloads individual record files (4 at a time). Used for the no-snapshot fallback and for records newer than the snapshot.
 async function fetchRecordFiles(files, label) {
@@ -535,10 +538,7 @@ function buildTermOptions() {
     fillSelect($('fTerm'), terms, fmt === 'SHS' ? 'All terms' : fmt === 'COLLEGE' ? 'All semesters' : 'All semesters / terms');
 }
 function visible(r) {
-    const f = r.rec.format === 'SHS' ? 'SHS' : 'COLLEGE';
-    if (fmt && f !== fmt) return false;
-    if ($('fSY').value && r.x.sy !== $('fSY').value) return false;
-    if ($('fTerm').value && r.x.term !== $('fTerm').value) return false;
+    if (!inScope(r)) return false;
     const q = $('filter').value.trim().toLowerCase();
     return !q || (r.rec.classKey + ' ' + r.rec.fileName + ' ' + r.x.metaVals.join(' ')).toLowerCase().includes(q);
 }
@@ -718,14 +718,14 @@ function templateRows(rows, isSHS) {
     const out = [], labels = isSHS ? ['TERM 1', 'TERM 2', 'TERM 3'] : ['PRELIMS', 'MIDTERM', 'PRE-FINALS', 'FINALS'];
     rows.forEach(r => {
         const x = r.x, m = k => { const i = x.metaHeaders.indexOf(k); return i < 0 ? '' : String(x.metaVals[i] || '').trim(); };
-        const campus = cleanCampus(m(isSHS ? 'Campus' : 'Branch')), section = m('Section'), teacher = canonTeacher(m('Instructor')), code = m('Code'), subject = m('Subject') || r.rec.classKey, classNo = isSHS ? '' : asId(m('Class No.'));
+        const campus = canonCampus(m(isSHS ? 'Campus' : 'Branch')), section = m('Section'), teacher = canonTeacher(m('Instructor')), code = m('Code'), subject = canonSubject(m('Subject'), m('Code')) || r.rec.classKey, classNo = isSHS ? '' : asId(m('Class No.'));
         x.students.forEach(st => {
             const g = l => { const v = num(st.vals[l]); return v === null ? '' : Math.round(v * 100) / 100; };   // ungraded stays blank
             out.push({ k: [section, st.name, subject], cells: [campus, asId(st.no), st.name, section, teacher, code, subject, classNo].concat(labels.map(g), [g('FINAL GRADE')]) });
         });
     });
     const cmp = (a, b) => String(a).localeCompare(String(b), undefined, { numeric: true, sensitivity: 'base' });
-    out.sort((a, b) => cmp(a.k[0], b.k[0]) || cmp(a.k[1], b.k[1]) || cmp(a.k[2], b.k[2]));   // grouped by section, then student, then subject
+    out.sort((a, b) => cmpName(a.k[1], b.k[1]) || cmp(a.k[0], b.k[0]) || cmp(a.k[2], b.k[2]));   // alphabetical by student name; each student's subjects stay together
     return out.map(o => o.cells);
 }
 // ---- SGI form: ONE "Student Grade Information" form with a name dropdown (like the SGI tab). Picking a name fills the form via formulas
@@ -835,7 +835,7 @@ $('compileBtn').onclick = async () => {
     try {
         const sel = records.filter(r => r.selected);
         const tRows = templateRows(sel.filter(r => r.rec.format !== 'SHS'), false), sRows = templateRows(sel.filter(r => r.rec.format === 'SHS'), true);
-        const clsSel = sel.map(r => analyzeRecord(r)), stu = studentIndex(clsSel), byName = (x, y) => String(x.items[0].c.section || '').localeCompare(String(y.items[0].c.section || ''), undefined, { numeric: true }) || String(x.name).localeCompare(String(y.name));
+        const clsSel = sel.map(r => analyzeRecord(r)), stu = studentIndex(clsSel), byName = (x, y) => cmpName(x.name, y.name) || String(x.no).localeCompare(String(y.no));
         const multi = new Set(clsSel.map(c => (c.sy || '') + '|' + (c.format === 'SHS' ? '' : c.term))).size > 1;
         const fT = sgiForm('Tertiary SGI', 'SGI Data T', stu.filter(e => !e.isSHS).sort(byName), false, { multiPeriod: multi, tag: 'SGI_T_Names' }), fS = sgiForm('High School SGI', 'SGI Data S', stu.filter(e => e.isSHS).sort(byName), true, { multiPeriod: multi, tag: 'SGI_S_Names' });
         const blob = await buildXlsx([
@@ -889,7 +889,7 @@ function analyzeRecord(row) {
     const rec = row.rec, x = row.x, isSHS = rec.format === 'SHS';
     const m = k => { const i = x.metaHeaders.indexOf(k); return i < 0 ? '' : String(x.metaVals[i] || '').trim(); };
     const periods = isSHS ? ['TERM 1', 'TERM 2', 'TERM 3'] : ['PRELIMS', 'MIDTERM', 'PRE-FINALS', 'FINALS'];
-    const cls = { key: rec.classKey, path: row.path, format: isSHS ? 'SHS' : 'COLLEGE', ver: String(rec.updatedAt || ''), code: m('Code'), section: m('Section'), subject: m('Subject'), teacher: canonTeacher(m('Instructor')), campus: m(isSHS ? 'Campus' : 'Branch').replace(/\s*-\s*/g, '-'), sy: x.sy, term: x.term, periods: periods, students: [] };
+    const cls = { key: rec.classKey, path: row.path, format: isSHS ? 'SHS' : 'COLLEGE', ver: String(rec.updatedAt || ''), code: m('Code'), section: m('Section'), subject: canonSubject(m('Subject'), m('Code')), teacher: canonTeacher(m('Instructor')), campus: canonCampus(m(isSHS ? 'Campus' : 'Branch')), sy: x.sy, term: x.term, periods: periods, students: [] };
     x.students.forEach(s => {
         const v = s.vals;
         const per = periods.map(p => ({ p: p, v: num(v[p]), e: isSHS ? null : num(v[p + ' EQV']) }));
@@ -909,9 +909,11 @@ function stats(students) {
     const decided = students.filter(s => s.passed !== null);
     return { n: students.length, avg: mean(students.filter(s => s.score !== null).map(s => s.score)), pass: decided.length ? decided.filter(s => s.passed).length / decided.length : null, failing: decided.filter(s => !s.passed).length };
 }
-function scopeClasses(allPeriods) {
-    return records.filter(r => { const f = r.rec.format === 'SHS' ? 'SHS' : 'COLLEGE'; return (!fmt || f === fmt) && (allPeriods || ((!$('fSY').value || r.x.sy === $('fSY').value) && (!$('fTerm').value || r.x.term === $('fTerm').value))); }).map(analyzeRecord);
+function inScope(r, allPeriods) {   // ONE test for Level + School year + Semester/Term, used by the table, KPI cards, charts and every tab
+    const f = r.rec.format === 'SHS' ? 'SHS' : 'COLLEGE'; if (fmt && f !== fmt) return false; if (allPeriods) return true;
+    const sy = $('fSY').value, tm = $('fTerm').value; return (!sy || r.x.sy === sy) && (!tm || r.x.term === tm);
 }
+function scopeClasses(allPeriods) { return records.filter(r => inScope(r, allPeriods)).map(analyzeRecord); }
 function studentIndex(classes) {
     const R = resolveStudents(classes), byPath = new Map(classes.map(c => [c.path, c]));
     return R.clusters.map(cl => ({ key: cl.key, no: cl.id, name: cl.name, ids: cl.ids, names: cl.names, idFlags: cl.flags, items: cl.refs.map(r => { const c = byPath.get(r.path); return { c: c, s: c.students[r.i] }; }) })).map(e => {
@@ -1017,7 +1019,7 @@ function viewOverview(body, classes) {
     const bySubj = new Map(); classes.forEach(c => { const key = c.subject || c.key; if (!bySubj.has(key)) bySubj.set(key, []); bySubj.get(key).push.apply(bySubj.get(key), c.students); });
     const subj = Array.from(bySubj.entries()).map(([key, s]) => ({ k: key, s: stats(s) })).sort((a, b) => (a.s.avg === null) - (b.s.avg === null) || a.s.avg - b.s.avg);
     body.appendChild(panel('Average grade by subject', bars(subj.map(x => ({ label: x.k, value: x.s.avg, warn: x.s.avg !== null && x.s.avg < 75 })), v => f1(v), 50), 'Lowest first (bars start at 50)'));
-    const camp = groupClasses(classes, c => c.campus.toLowerCase(), c => c.campus).sort((a, b) => (b.s.pass || 0) - (a.s.pass || 0));
+    const camp = groupClasses(classes, c => String(c.campus || '').toLowerCase(), c => c.campus).sort((a, b) => (b.s.pass || 0) - (a.s.pass || 0));
     body.appendChild(panel('Campus scorecard', table(['#', 'Campus', 'Classes', 'Students', 'Avg', 'Pass'], camp.map((r, i) => ({ cells: [i + 1, r.label, r.classes, r.s.n.toLocaleString(), f1(r.s.avg), rateChip(r.s.pass)] }))), 'Ranked by pass rate'));
     const teach = groupClasses(classes, c => normName(c.teacher), c => c.teacher).sort((a, b) => (a.s.pass === null) - (b.s.pass === null) || a.s.pass - b.s.pass);
     body.appendChild(panel('Teacher load vs results', table(['Teacher', 'Classes', 'Students', 'Avg', 'Pass'], teach.map(r => ({ cells: [r.label, r.classes, r.s.n.toLocaleString(), f1(r.s.avg), rateChip(r.s.pass)] }))), 'Lowest pass rate first'));
@@ -1031,7 +1033,7 @@ function viewClasses(body, classes) {
     bar.appendChild(el('span', 'note', s.n + ' students · average ' + f1(s.avg) + ' · pass rate ' + pct(s.pass) + ' · failing ' + s.failing));
     body.appendChild(bar);
     const failCell = (q, isSHS) => q.v !== null && (isSHS ? q.v < rules.passSHS : (q.e !== null && q.e > rules.passEqv));
-    const rows = c.students.map(s2 => {
+    const rows = c.students.slice().sort((a, b) => cmpName(a.name, b.name)).map(s2 => {
         const st = s2.passed === false ? chip('Failing', 'bad') : s2.passed ? chip('Passing', 'ok') : chip('In progress', '');
         const cells = [s2.no, s2.name].concat(s2.per.map(q => { const d = el('span', failCell(q, c.format === 'SHS') ? 'cfail' : '', q.v === null ? '—' : f1(q.v)); if (q.e !== null) d.title = 'Equivalent ' + q.e; return d; }));
         cells.push(s2.finalV !== null ? f1(s2.finalV) : (s2.finalE !== null ? String(s2.finalE) : '—'));
@@ -1041,7 +1043,7 @@ function viewClasses(body, classes) {
     body.appendChild(table(['No.', 'Student'].concat(c.periods.map(p => p.replace('PRE-FINALS', 'PRE-FIN.')), ['Final', 'Status']), rows, 'roster'));
 }
 function viewWatch(body, classes) {
-    const list = studentIndex(classes).filter(needsWatch).sort((a, b) => b.fails.length - a.fails.length || b.drops.length - a.drops.length);
+    const list = studentIndex(classes).filter(needsWatch).sort((a, b) => b.fails.length - a.fails.length || b.drops.length - a.drops.length || cmpName(a.name, b.name));
     body.appendChild(el('p', 'note', list.length + ' student(s): failing ' + rules.riskFails + '+ subjects, dropping ' + rules.dropPts + '+ points between periods, or flagged “At risk” by the class record. Adjust under Rules.'));
     body.appendChild(table(['Student', 'No.', 'Failing subjects', 'Sharp drops', 'Class-record flag'], list.map(e => ({
         cls: e.fails.length >= rules.riskFails ? 'r-fail' : 'r-risk',
@@ -1049,7 +1051,7 @@ function viewWatch(body, classes) {
     }))));
 }
 function viewHonors(body, classes) {
-    const idx = studentIndex(classes).sort((a, b) => a.outcome.localeCompare(b.outcome) || a.name.localeCompare(b.name));
+    const idx = studentIndex(classes).sort((a, b) => a.outcome.localeCompare(b.outcome) || cmpName(a.name, b.name));
     const counts = {}; idx.forEach(e => { counts[e.outcome] = (counts[e.outcome] || 0) + 1; });
     const sm = el('div', 'kpis'); Object.keys(counts).sort().forEach(k => { const c = el('div', 'kpi'); c.appendChild(el('b', '', String(counts[k]))); c.appendChild(el('span', '', k)); sm.appendChild(c); });
     body.appendChild(sm);
@@ -1214,7 +1216,7 @@ function clusterStudents(classes, fix) {
     fix = fix || { merge: [], separate: [] };
     const mergeSet = new Set(fix.merge), sepSet = new Set(fix.separate);
     const rows = [];
-    classes.forEach(c => c.students.forEach((s, i) => rows.push({ path: c.path, i: i, id: normId(s.no), pn: parseName(s.name), raw: String(s.name || '').trim(), section: String(c.section || '').toLowerCase().replace(/\s+/g, ''), teacher: c.teacher || '', label: c.subject || c.key })));
+    classes.forEach(c => c.students.forEach((s, i) => rows.push({ path: c.path, i: i, id: normId(s.no), pn: parseName(s.name), raw: String(s.name || '').trim(), section: String(c.section || '').toLowerCase().replace(/\s+/g, ''), teacher: c.teacher || '', label: c.subject || c.key, secRaw: String(c.section || ''), sy: c.sy || '', term: c.term || '', fmt: c.format })));
     // 1) group by student number (no usable number -> group by exact name)
     const groups = new Map();
     rows.forEach(r => { const k = r.id.length >= 5 ? 'id:' + r.id : 'nm:' + r.pn.key; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(r); });
@@ -1260,6 +1262,7 @@ function clusterStudents(classes, fix) {
     // 3) assemble students
     const byRoot = new Map(); nodes.forEach((n, i) => { const r = find(i); if (!byRoot.has(r)) byRoot.set(r, []); byRoot.get(r).push(i); });
     const nodeCluster = new Map(), clusters = [], issues = [];
+    const ctxOf = rs => { const u = k => Array.from(new Set(rs.map(r => r[k]).filter(Boolean))); return { sec: u('secRaw'), sy: u('sy'), term: u('term').filter(t => t !== 'Unspecified'), lvl: u('fmt').map(f => f === 'SHS' ? 'High School' : 'Tertiary') }; };
     const where = (n, max) => n.rows.slice(0, max || 5).map(r => ({ cls: r.label, teacher: r.teacher, id: n.id || '(none)', name: r.raw }));
     byRoot.forEach(idxs => {
         const ns = idxs.map(i => nodes[i]).sort((a, b) => b.rows.length - a.rows.length), prim = ns[0], refs = [], seenPath = new Set(); let dupes = 0;
@@ -1267,15 +1270,15 @@ function clusterStudents(classes, fix) {
         const names = Array.from(new Set([].concat.apply([], ns.map(n => n.rows.map(r => r.raw))))), flags = [];
         const cl = { key: prim.key, id: prim.id || (ns.find(n => n.id) || {}).id || '', name: prim.pn.raw, ids: ns.map(n => ({ id: n.id || '(none)', rows: n.rows.length })), names: names, refs: refs, flags: flags };
         if (ns.length > 1) { flags.push({ t: 'id', text: 'Numbers differ across class records: ' + ns.map(n => (n.id || '(none)') + ' ×' + n.rows.length).join(', ') });
-            ns.slice(1).forEach(n => issues.push({ type: 'idmismatch', aKey: prim.key, bKey: n.key, name: prim.pn.raw, idA: prim.id || '(none)', idB: n.id || '(none)', where: where(n), reason: (evalPair(prim, n) || { reason: 'matched by name' }).reason })); }
+            ns.slice(1).forEach(n => issues.push({ type: 'idmismatch', aKey: prim.key, bKey: n.key, name: prim.pn.raw, idA: prim.id || '(none)', idB: n.id || '(none)', where: where(n), ctxA: ctxOf(prim.rows), ctxB: ctxOf(n.rows), reason: (evalPair(prim, n) || { reason: 'matched by name' }).reason })); }
         if (dupes) flags.push({ t: 'dup', text: 'Listed twice in the same class record (' + dupes + ')' });
         if (ns.some(n => n.shared)) flags.push({ t: 'shared', text: 'Student number is also used by a different student' });
         ns.forEach(n => nodeCluster.set(n, cl)); clusters.push(cl);
     });
-    shared.forEach(sh => issues.push({ type: 'shared', id: sh.id, names: sh.nodes.map(n => n.pn.raw), where: [].concat.apply([], sh.nodes.map(n => where(n, 3))) }));
+    shared.forEach(sh => issues.push({ type: 'shared', id: sh.id, names: sh.nodes.map(n => n.pn.raw), parts: sh.nodes.map(n => ({ name: n.pn.raw, ctx: ctxOf(n.rows) })), where: [].concat.apply([], sh.nodes.map(n => where(n, 3))) }));
     pending.forEach(p => {
         const A = nodes[p.a], B = nodes[p.b], ca = nodeCluster.get(A), cb = nodeCluster.get(B); if (ca === cb) return;
-        issues.push({ type: 'review', aKey: A.key, bKey: B.key, reason: p.reason, a: { name: A.pn.raw, id: A.id || '(none)', where: where(A, 3) }, b: { name: B.pn.raw, id: B.id || '(none)', where: where(B, 3) } });
+        issues.push({ type: 'review', aKey: A.key, bKey: B.key, reason: p.reason, a: { name: A.pn.raw, id: A.id || '(none)', ctx: ctxOf(A.rows), where: where(A, 3) }, b: { name: B.pn.raw, id: B.id || '(none)', ctx: ctxOf(B.rows), where: where(B, 3) } });
         ca.flags.push({ t: 'review', text: 'Possible duplicate of ' + B.pn.raw + ' (' + (B.id || 'no number') + ')' }); cb.flags.push({ t: 'review', text: 'Possible duplicate of ' + A.pn.raw + ' (' + (A.id || 'no number') + ')' });
     });
     return { clusters: clusters, issues: issues };
@@ -1290,7 +1293,7 @@ try { const f = JSON.parse(localStorage.getItem(FIX_KEY) || '{}'); idFix.merge =
 const saveFix = () => { try { localStorage.setItem(FIX_KEY, JSON.stringify(idFix)); } catch (e) {} };
 let idCache = { sig: '', data: null };
 function resolveStudents(classes) {
-    const sig = classes.map(c => c.path + ':' + c.students.length + ':' + (c.ver || '')).join('|') + '#' + idFix.merge.join(',') + '#' + idFix.separate.join(',') + '#t' + teacherVer;
+    const sig = classes.map(c => c.path + ':' + c.students.length + ':' + (c.ver || '')).join('|') + '#' + idFix.merge.join(',') + '#' + idFix.separate.join(',') + '#t' + teacherVer + 's' + subjectVer + 'c' + campusVer;
     if (idCache.sig !== sig) idCache = { sig: sig, data: clusterStudents(classes, idFix) };
     return idCache.data;
 }
@@ -1339,7 +1342,7 @@ function viewStudents(body, classes) {
         const qq = stuQ.trim().toLowerCase();
         const words = qq.split(/[\s,]+/).filter(Boolean);
         shown = list.filter(e => (!words.length || (hay => words.every(w => hay.includes(w)))((e.name + ' ' + e.ids.map(x => x.id).join(' ') + ' ' + e.names.join(' ')).toLowerCase())) && (stuFilter === 'all' || (stuFilter === 'fail' && e.fails.length) || (stuFilter === 'check' && e.idFlags.length)));
-        const cmp = { name: (a, b) => a.name.localeCompare(b.name), avgd: (a, b) => (b.avg === null) - (a.avg === null) || b.avg - a.avg, avga: (a, b) => (a.avg === null) - (b.avg === null) || a.avg - b.avg, fails: (a, b) => b.fails.length - a.fails.length || a.name.localeCompare(b.name) }[stuSort];
+        const cmp = { name: (a, b) => cmpName(a.name, b.name), avgd: (a, b) => (b.avg === null) - (a.avg === null) || b.avg - a.avg, avga: (a, b) => (a.avg === null) - (b.avg === null) || a.avg - b.avg, fails: (a, b) => b.fails.length - a.fails.length || cmpName(a.name, b.name) }[stuSort];
         shown.sort(cmp); holder.innerHTML = '';
         const t = table(['Student', 'No.', 'Subj.', 'Average', 'Failing', 'Check'], shown.map(e => ({ cells: [e.name, e.no, e.items.length, f1(e.avg), e.fails.length || '—', e.idFlags.length ? chip('⚠ ' + (e.idFlags[0].t === 'id' ? 'ID' : e.idFlags[0].t === 'review' ? 'Review' : e.idFlags[0].t === 'shared' ? 'Shared ID' : 'Dup'), 'warn') : '']  })));
         holder.appendChild(t);
@@ -1356,25 +1359,40 @@ function viewStudents(body, classes) {
     body.appendChild(left); body.appendChild(right); draw(); showDetail(byKey.get(stuSel) || null);
 }
 
-// ---- Data check: where student numbers / names disagree between class records ----
+// ---- Data check: where student numbers / names disagree between class records, plus the name merges made for subjects, campuses and teachers ----
+function ctxLine(c) {   // "BSIT 2-101 · SY 2026-2027 · 1st Semester · Tertiary" (section, school year, term, level)
+    const parts = [];
+    if (c.sec.length) parts.push(c.sec.slice(0, 3).join(', ') + (c.sec.length > 3 ? ' +' + (c.sec.length - 3) : ''));
+    if (c.sy.length) parts.push('SY ' + c.sy.map(y => y.replace(/\s/g, '')).join(', '));
+    if (c.term.length) parts.push(c.term.slice(0, 2).join(', '));
+    if (c.lvl.length) parts.push(c.lvl.join(' / '));
+    return parts.join(' · ');
+}
+function ctxBlock(main, ctx, bold) { const d = el('div', 'ctxblock'); d.appendChild(el(bold ? 'b' : 'span', 'ctxmain', String(main))); if (ctx) d.appendChild(el('span', 'ctxline', ctxLine(ctx))); return d; }
+function ctxStack(blocks) { const d = el('div', 'ctxstack'); blocks.forEach(b => d.appendChild(b)); return d; }
 function viewDataCheck(body, classes) {
-    const R = resolveStudents(classes), issues = R.issues, tMerged = [].concat.apply([], teacherInfo.map(t => t.members.filter(m => m !== t.rep).map(m => ({ canon: t.name, m: m }))));
-    const bar = el('div', 'row2'), nFix = idFix.merge.length + idFix.separate.length + tFix.separate.length;
+    const R = resolveStudents(classes), issues = R.issues;
+    const tMerged = [].concat.apply([], teacherInfo.map(t => t.members.filter(m => m !== t.rep).map(m => ({ canon: t.name, m: m }))));
+    const sMerged = [].concat.apply([], subjectInfo.map(c => c.vars.filter(v => v.clean.toLowerCase() !== c.label.toLowerCase()).map(v => ({ c: c, v: v }))));
+    const cMerged = [].concat.apply([], campusInfo.map(c => c.vars.filter(v => v.raw !== c.label).map(v => ({ label: c.label, v: v }))));
+    const bar = el('div', 'row2'), nFix = idFix.merge.length + idFix.separate.length + tFix.separate.length + sFix.separate.length;
     const count = t => issues.filter(i => i.type === t).length;
-    bar.appendChild(el('span', 'note', (issues.length + tMerged.length) + ' item(s) · ' + tMerged.length + ' teacher name(s) merged: ' + count('idmismatch') + ' mismatched number(s) merged by name · ' + count('review') + ' possible duplicate(s) to review · ' + count('shared') + ' number(s) shared by different students. Matching uses the student number first, then confirms with the name.'));
-    if (nFix) { const rb = el('button', 'btn sm', 'Reset my ' + nFix + ' decision(s)'); rb.onclick = () => { idFix = { merge: [], separate: [] }; saveFix(); tFix = { separate: [] }; saveTFix(); buildTeacherMap(records); renderTable(); renderDash(); }; bar.appendChild(rb); }
+    bar.appendChild(el('span', 'note', (issues.length + tMerged.length + sMerged.length + cMerged.length) + ' item(s): ' + count('idmismatch') + ' mismatched student number(s) merged by name · ' + count('review') + ' possible duplicate(s) · ' + count('shared') + ' number(s) shared by different students · ' + tMerged.length + ' teacher, ' + sMerged.length + ' subject and ' + cMerged.length + ' campus name(s) merged. Students are matched by number first, then confirmed by name.'));
+    if (nFix) { const rb = el('button', 'btn sm', 'Reset my ' + nFix + ' decision(s)'); rb.onclick = () => { idFix = { merge: [], separate: [] }; saveFix(); tFix = { separate: [] }; saveTFix(); sFix = { separate: [] }; saveSFix(); buildSubjectMap(records); buildTeacherMap(records); renderTable(); renderDash(); }; bar.appendChild(rb); }
     body.appendChild(bar);
     const wh = ws => { const d = el('div', 'wherecell'); ws.forEach(w => d.appendChild(el('div', '', w.cls + ' · ' + cleanTeacher(w.teacher) + (w.id ? ' → ' + w.id : '')))); return d; };
     const act = (label, fn, cls) => { const b = el('button', 'btn sm ' + (cls || ''), label); b.onclick = fn; return b; };
     const order = { review: 0, shared: 1, idmismatch: 2 };
     const rows = issues.slice().sort((a, b) => order[a.type] - order[b.type]).map(i => {
-        if (i.type === 'idmismatch') { const c = el('div', 'acts'); c.appendChild(act('Not the same student', () => { idFix.separate.push(pairKey(i.aKey, i.bKey)); saveFix(); renderDash(); })); return { cells: [chip('Number mismatch, merged', 'warn'), i.name, i.idA + '  vs  ' + i.idB, wh(i.where), c] }; }
-        if (i.type === 'review') { const c = el('div', 'acts'); c.appendChild(act('Same student', () => { idFix.merge.push(pairKey(i.aKey, i.bKey)); saveFix(); renderDash(); }, 'primary')); c.appendChild(act('Different', () => { idFix.separate.push(pairKey(i.aKey, i.bKey)); saveFix(); renderDash(); })); return { cells: [chip('Possible duplicate', 'bad'), i.a.name + '  /  ' + i.b.name, i.a.id + '  vs  ' + i.b.id, wh(i.a.where.concat(i.b.where)), c] }; }
-        return { cells: [chip('Number shared', 'bad'), i.names.join('  /  '), i.id, wh(i.where), 'Ask the teachers to correct the number'] };
+        if (i.type === 'idmismatch') { const c = el('div', 'acts'); c.appendChild(act('Not the same student', () => { idFix.separate.push(pairKey(i.aKey, i.bKey)); saveFix(); renderDash(); })); return { cells: [chip('Number mismatch, merged', 'warn'), i.name, ctxStack([ctxBlock(i.idA, i.ctxA, true), ctxBlock(i.idB, i.ctxB, true)]), wh(i.where), c] }; }
+        if (i.type === 'review') { const c = el('div', 'acts'); c.appendChild(act('Same student', () => { idFix.merge.push(pairKey(i.aKey, i.bKey)); saveFix(); renderDash(); }, 'primary')); c.appendChild(act('Different', () => { idFix.separate.push(pairKey(i.aKey, i.bKey)); saveFix(); renderDash(); })); return { cells: [chip('Possible duplicate', 'bad'), ctxStack([ctxBlock(i.a.name, i.a.ctx, true), ctxBlock(i.b.name, i.b.ctx, true)]), ctxStack([ctxBlock(i.a.id), ctxBlock(i.b.id)]), wh(i.a.where.concat(i.b.where)), c] }; }
+        return { cells: [chip('Number shared', 'bad'), ctxStack(i.parts.map(p => ctxBlock(p.name, p.ctx, true))), i.id, wh(i.where), 'Ask the teachers to correct the number'] };
     });
     tMerged.forEach(t => { const c = el('div', 'acts'); c.appendChild(act('Not the same person', () => { tFix.separate.push(t.m.key); saveTFix(); buildTeacherMap(records); renderTable(); renderDash(); })); rows.push({ cells: [chip('Teacher name merged', 'warn'), t.canon, t.m.raw, (t.m.n + ' class record' + (t.m.n > 1 ? 's' : '') + ': ') + t.m.where.join(', '), c] }); });
-    if (!rows.length) { body.appendChild(el('p', 'note', 'Everything lines up: no mismatched numbers, no possible duplicates, no teacher names to merge.')); return; }
-    body.appendChild(table(['Issue', 'Student / teacher', 'Numbers / name as typed', 'Entered in (class · teacher → number used)', 'What to do'], rows));
+    sMerged.forEach(x => { const c = el('div', 'acts'); c.appendChild(act('Not the same subject', () => { sFix.separate.push(x.v.key); saveSFix(); buildSubjectMap(records); renderTable(); renderDash(); })); rows.push({ cells: [chip('Subject name merged', 'warn'), x.c.label + (x.c.code ? '  [' + x.c.code + ']' : ''), x.v.raw + (x.v.code ? '  [' + x.v.code + ']' : ''), (x.v.n + ' class record' + (x.v.n > 1 ? 's' : '') + ': ') + x.v.where.join(', '), c] }); });
+    cMerged.forEach(x => rows.push({ cells: [chip('Campus name merged', 'warn'), x.label, x.v.raw, x.v.n + ' class record' + (x.v.n > 1 ? 's' : ''), '—'] }));
+    if (!rows.length) { body.appendChild(el('p', 'note', 'Everything lines up: no mismatched numbers, no possible duplicates, nothing to merge.')); return; }
+    body.appendChild(table(['Issue', 'Student / name', 'Numbers / name as typed', 'Entered in (class · teacher → number used)', 'What to do'], rows));
 }
 
 // ---- Teacher names: the same teacher is typed many ways across class records ("Van Beaufort L Garcia", "Van Beaufort Laurente Garcia",
@@ -1416,6 +1434,138 @@ function buildTeacherMap(rows) {
 }
 const canonTeacher = raw => teacherMap.get(String(raw || '').trim()) || cleanTeacher(raw);
 // </teachers>
+
+// ---- Subjects, campuses, terms: one clean label for every spelling (merging is done here, nothing in the vault changes) ----
+// <norm>
+const normCode = c => { const t = String(c || '').toUpperCase().replace(/[^A-Z0-9]+/g, ''); return t.length >= 4 && /\d/.test(t) ? t : ''; };
+const CODE_RE = /\(?\b[A-Za-z]{2,6}[\s-]?\d{3,4}[A-Za-z]?\b\)?/g;
+function stripCode(name) {   // "Programming Language (CITE1010)" -> "Programming Language"
+    const raw = String(name || '').trim();
+    const s = raw.replace(CODE_RE, ' ').replace(/\(\s*\)/g, ' ').replace(/^[\s\-–:,]+|[\s\-–:,]+$/g, '').replace(/\s+/g, ' ').trim();
+    return s.length >= 3 ? s : raw;
+}
+const SMALL = new Set(['and', 'of', 'the', 'in', 'to', 'for', 'with', 'a', 'an', 'on', 'at', 'by']), ACR = new Set(['IT', 'ICT', 'CS', 'HR', 'OS', 'IS', 'AI', 'UI', 'UX', 'DBMS', 'SQL', 'HTML', 'CSS', 'PHP', 'IOT', 'ERP', 'PE', 'NSTP', 'II', 'III', 'IV']);
+function titleCase(s) { return s.toLowerCase().replace(/[a-z0-9]+/g, (w, i) => { const u = w.toUpperCase(); if (ACR.has(u)) return u; return (i > 0 && SMALL.has(w)) ? w : w[0].toUpperCase() + w.slice(1); }); }
+const isShout = s => /[A-Z]/.test(s) && s === s.toUpperCase();
+const ROMAN = { i: '1', ii: '2', iii: '3', iv: '4', v: '5' };
+function sTokens(name) {
+    const s = stripCode(name).replace(/([a-z])([A-Z])/g, '$1 $2').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/&/g, ' and ').replace(/[^a-z0-9 ]+/g, ' ');
+    const out = [];
+    s.split(/\s+/).filter(Boolean).forEach(t => { if (SMALL.has(t)) return; if (ROMAN[t]) t = ROMAN[t]; if (t.length > 3 && t.endsWith('s') && !t.endsWith('ss')) t = t.slice(0, -1); out.push(t); });
+    return out;
+}
+const isSubseq = (x, y) => { let i = 0; for (let j = 0; j < y.length && i < x.length; j++) if (x[i] === y[j]) i++; return i === x.length; };
+function sTokEq(a, b) {
+    if (a === b) return true; if (/\d/.test(a) || /\d/.test(b)) return false;            // numerals ("Programming 1" vs "2") must match exactly
+    const x = a.length <= b.length ? a : b, y = a.length <= b.length ? b : a;
+    if (x.length >= 4 && y.startsWith(x)) return true;                                   // prog -> programming, lang -> language
+    if (x.length >= 4 && x[0] === y[0] && x.length >= Math.ceil(y.length * .6) && isSubseq(x, y)) return true;   // lagua -> language
+    const L = y.length, tol = L >= 9 ? 2 : L >= 5 ? 1 : 0; return tol > 0 && lev(x, y, tol) <= tol;                 // typos
+}
+function glue(T, O, k) {   // "proglang" = "prog" + "lang" = start of "programming" + start of "language"
+    if (!T) return k === O.length; if (k >= O.length) return false;
+    for (let l = Math.min(T.length, O[k].length); l >= 3; l--) if (O[k].startsWith(T.slice(0, l)) && glue(T.slice(l), O, k + 1)) return true; return false;
+}
+function subjMatch(A, B) {
+    if (!A.length || !B.length) return false;
+    const S = A.length <= B.length ? A : B, L = A.length <= B.length ? B : A;
+    if (S.length === 1 && L.length >= 2 && L.length <= 3 && S[0].length >= 6 && !/\d/.test(S[0]) && glue(S[0], L, 0)) return true;
+    if (L.length - S.length > 1 || (L.length - S.length === 1 && S.length < 2)) return false;
+    if (A.filter(t => /\d/.test(t)).join(',') !== B.filter(t => /\d/.test(t)).join(',')) return false;
+    const used = new Set(); let m = 0;
+    S.forEach(t => { const k = L.findIndex((u, i) => !used.has(i) && sTokEq(t, u)); if (k >= 0) { used.add(k); m++; } });
+    return m === S.length && !(S.length === 1 && S[0].length < 5);
+}
+// Merge subject spellings. Same course code => same subject. Different codes => never merged. No code => merged by name when it is unambiguous.
+function clusterSubjects(vars, locked) {   // vars: [{raw, code, n, key}]
+    const byCode = new Map(), units = [];
+    vars.forEach(v => { v.clean = stripCode(v.raw); v.tok = sTokens(v.raw); if (v.code && !(locked || []).includes(v.key)) { if (!byCode.has(v.code)) byCode.set(v.code, []); byCode.get(v.code).push(v); } else units.push({ code: '', vars: [v], n: v.n }); });
+    byCode.forEach((vs, code) => units.push({ code: code, vars: vs, n: vs.reduce((a, b) => a + b.n, 0) }));
+    const trunc = v => /\.\.\.|…/.test(v.raw) ? 1 : 0;
+    units.forEach(u => { u.best = u.vars.slice().sort((a, b) => trunc(a) - trunc(b) || b.n - a.n || b.clean.length - a.clean.length)[0]; u.tok = u.best.tok; });
+    units.sort((a, b) => (b.code ? 1 : 0) - (a.code ? 1 : 0) || b.n - a.n);
+    const clusters = [];
+    units.forEach(u => {
+        const hits = u.vars.some(v => (locked || []).includes(v.key)) ? [] : clusters.filter(c => !c.locked && (!c.code || !u.code || c.code === u.code) && c.toks.some(ct => u.vars.some(v => subjMatch(ct, v.tok))));
+        if (hits.length === 1) { hits[0].units.push(u); u.vars.forEach(v => hits[0].toks.push(v.tok)); if (!hits[0].code) hits[0].code = u.code; } else clusters.push({ code: u.code, units: [u], toks: u.vars.map(v => v.tok), locked: u.vars.some(v => (locked || []).includes(v.key)) });
+    });
+    return clusters.map(c => {
+        const all = [].concat.apply([], c.units.map(u => u.vars)), byKey = new Map();   // the label is the spelling most records agree on (typos and truncated names lose)
+        all.forEach(v => { const k = v.tok.join(' '); if (!byKey.has(k)) byKey.set(k, { n: 0, vars: [], trunc: 0 }); const e = byKey.get(k); e.n += v.n; e.vars.push(v); e.trunc += trunc(v); });
+        const wordLen = e => { const t = e.vars[0].tok; return t.length ? t.reduce((x, y) => x + y.length, 0) / t.length : 0; };   // full words beat abbreviations ("Prog Lang")
+        const top = Array.from(byKey.values()).sort((a, b) => (a.trunc ? 1 : 0) - (b.trunc ? 1 : 0) || (b.n + .35 * wordLen(b)) - (a.n + .35 * wordLen(a)))[0];
+        const best = top.vars.slice().sort((a, b) => b.n - a.n || b.clean.length - a.clean.length)[0].clean;
+        const label = isShout(best) && all.every(v => isShout(v.clean)) ? titleCase(best) : best;
+        return { label: label.replace(/[.…]+$/, '').trim(), code: c.code, vars: all };
+    });
+}
+// Campus: "STI COLLEGE ORTIGAS CAINTA", "Ortigtas-Cainta" and "Ortigas - Cainta" are one campus.
+const campusKey = raw => String(raw || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').replace(/\b(sti|college|colleges|campus|branch|senior|high|school|shs|inc|the|of)\b/g, ' ').replace(/\s+/g, ' ').trim();
+function clusterCampuses(vars) {   // vars: [{raw, n}]
+    vars.forEach(v => { v.key = campusKey(v.raw); v.flat = v.key.replace(/ /g, ''); v.tok = v.key.split(' ').filter(Boolean); });
+    vars.sort((a, b) => b.n - a.n);
+    const cl = [];
+    vars.forEach(v => {
+        if (!v.flat) { cl.push({ vars: [v], flat: '', tok: [] }); return; }
+        let hit = cl.filter(c => c.flat && (c.flat === v.flat || (Math.min(c.flat.length, v.flat.length) >= 6 && lev(c.flat, v.flat, v.flat.length >= 12 ? 2 : 1) <= (v.flat.length >= 12 ? 2 : 1))));
+        if (!hit.length) { const sub = cl.filter(c => c.tok.length && v.tok.length && c.tok.length !== v.tok.length && (c.tok.length < v.tok.length ? c.tok : v.tok).every(t => t.length >= 5 && (c.tok.length < v.tok.length ? v.tok : c.tok).includes(t))); if (sub.length === 1) hit = sub; }
+        if (hit.length === 1) hit[0].vars.push(v); else cl.push({ vars: [v], flat: v.flat, tok: v.tok });
+    });
+    return cl.map(c => {
+        const spaced = s => String(s).trim().replace(/\s*-\s*/g, '-').replace(/\s+/g, ' ');
+        const score = v => (/-/.test(v.raw) ? 2 : 0) + (/\b(sti|college)\b/i.test(v.raw) ? 0 : 3) + (/\bcampus\b/i.test(v.raw) ? 0 : 1) + (isShout(v.raw) ? 0 : .5) + v.n * 0.01;
+        const byK = new Map(); c.vars.forEach(v => byK.set(v.key, (byK.get(v.key) || 0) + v.n));
+        const maj = Array.from(byK.entries()).sort((a, b) => b[1] - a[1] || b[0].length - a[0].length)[0][0], pool = c.vars.filter(v => v.key === maj);   // typos like "Ortigtas" lose the vote
+        const best = pool.slice().sort((a, b) => score(b) - score(a))[0];
+        let label = /\b(sti|college)\b/i.test(best.raw) ? c.vars.map(v => v.key).sort((a, b) => b.length - a.length)[0].split(' ').map(w => w[0] ? w[0].toUpperCase() + w.slice(1) : w).join(' ') : spaced(best.raw);
+        if (isShout(label)) label = titleCase(label);
+        return { label: label, vars: c.vars };
+    });
+}
+// Term / semester: "1st Sem", "FIRST SEMESTER", "Term Two", "term-2", "Term II" -> one label per value; blank or unknown -> ''
+function normTerm(raw, isSHS) {
+    let t = String(raw === null || raw === undefined ? '' : raw).toLowerCase().replace(/[._\-\/]+/g, ' ').replace(/\s+/g, ' ').trim(); if (!t) return '';
+    if (/summer|mid ?year/.test(t)) return 'Summer';
+    t = t.replace(/\b(first|one|1st)\b/g, '1').replace(/\b(second|two|2nd)\b/g, '2').replace(/\b(third|three|3rd)\b/g, '3').replace(/\biii\b/g, '3').replace(/\bii\b/g, '2').replace(/\bi\b/g, '1');
+    const m = t.match(/\d/); if (!m) return '';
+    const n = m[0]; if (n < '1' || n > '3') return '';
+    return isSHS ? 'Term ' + n : ({ '1': '1st Semester', '2': '2nd Semester', '3': 'Summer' })[n];
+}
+// </norm>
+
+// ---- canonical subject / campus labels (built from every loaded record; nothing is written back to the vault) ----
+const SFIX_KEY = 'compiler_sfix';   // hashed keys only
+let sFix = { separate: [] };
+try { const f = JSON.parse(localStorage.getItem(SFIX_KEY) || '{}'); sFix.separate = f.separate || []; } catch (e) {}
+const saveSFix = () => { try { localStorage.setItem(SFIX_KEY, JSON.stringify(sFix)); } catch (e) {} };
+let subjectMap = new Map(), subjectInfo = [], subjectVer = 0, campusMap = new Map(), campusInfo = [], campusVer = 0;
+const metaOf = (r, k) => { const i = r.x.metaHeaders.indexOf(k); return i < 0 ? '' : String(r.x.metaVals[i] || '').trim(); };
+const codeFromName = n => { const m = String(n || '').match(CODE_RE); return m ? normCode(m[0]) : ''; };
+const nameKey = n => String(n || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase();
+const cmpName = (a, b) => nameKey(a).localeCompare(nameKey(b), undefined, { numeric: true });   // alphabetical, ignoring case and accents
+function buildSubjectMap(rows) {
+    const vars = new Map();
+    rows.forEach(r => {
+        const raw = metaOf(r, 'Subject'); if (!raw) return;
+        const code = normCode(metaOf(r, 'Code')) || codeFromName(raw), k = raw + '|' + code;
+        if (!vars.has(k)) vars.set(k, { raw: raw, code: code, n: 0, key: h32(k), where: [] });
+        const v = vars.get(k); v.n++; if (v.where.length < 4 && v.where.indexOf(r.rec.classKey) < 0) v.where.push(r.rec.classKey);
+    });
+    const cl = clusterSubjects(Array.from(vars.values()), sFix.separate);
+    subjectMap = new Map(); subjectInfo = [];
+    cl.forEach(c => { c.vars.forEach(v => subjectMap.set(v.raw + '|' + v.code, c.label)); if (c.vars.some(v => v.clean.toLowerCase() !== c.label.toLowerCase())) subjectInfo.push(c); });
+    subjectVer++;
+}
+const canonSubject = (raw, code) => subjectMap.get(String(raw || '').trim() + '|' + (normCode(code) || codeFromName(raw))) || stripCode(raw);
+function buildCampusMap(rows) {
+    const vars = new Map();
+    rows.forEach(r => { const raw = metaOf(r, r.rec.format === 'SHS' ? 'Campus' : 'Branch') || metaOf(r, 'Branch') || metaOf(r, 'Campus'); if (!raw) return; if (!vars.has(raw)) vars.set(raw, { raw: raw, n: 0 }); vars.get(raw).n++; });
+    const cl = clusterCampuses(Array.from(vars.values()));
+    campusMap = new Map(); campusInfo = [];
+    cl.forEach(c => { c.vars.forEach(v => campusMap.set(v.raw, c.label)); if (c.vars.length > 1) campusInfo.push(c); });
+    campusVer++;
+}
+const canonCampus = raw => campusMap.get(String(raw || '').trim()) || String(raw || '').replace(/\s*-\s*/g, '-').trim();
 
 function renderDash() {
     syncDashChrome(true);
